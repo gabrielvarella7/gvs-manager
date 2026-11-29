@@ -1,0 +1,41 @@
+name: Daily ScorePulse Backup
+
+# 06:00 America/Sao_Paulo year-round (UTC−3; Brazil has no DST since 2019).
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger read-only backup on live app
+        env:
+          APP_URL: ${{ vars.GVS_SCORE_URL }}
+          CURSOR_APP_TOKEN: ${{ secrets.CURSOR_APP_TOKEN }}
+          BACKUP_SECRET: ${{ secrets.BACKUP_SECRET }}
+        run: |
+          set -euo pipefail
+          APP_URL="${APP_URL:-https://gvs-score.apps.grok.bot}"
+          if [ -z "${CURSOR_APP_TOKEN:-}" ] || [ -z "${BACKUP_SECRET:-}" ]; then
+            echo "::error::Configure repository secrets CURSOR_APP_TOKEN and BACKUP_SECRET (and optional var GVS_SCORE_URL)."
+            exit 1
+          fi
+          curl -fsS -X POST \
+            -H "x-cursor-app-token: ${CURSOR_APP_TOKEN}" \
+            -H "Authorization: Bearer ${BACKUP_SECRET}" \
+            -H "Accept: application/json" \
+            -H "Content-Type: application/json" \
+            --data '{"trigger":"cron"}' \
+            "${APP_URL%/}/api/backup/run" \
+            -o backup.json
+          echo "Backup response (row counts / meta):"
+          python3 -c 'import json,sys; d=json.load(open("backup.json")); b=d.get("backup") or {}; print(json.dumps({"ok":d.get("ok"),"skipped":d.get("skipped"),"reason":d.get("reason"),"id":b.get("id"),"dayKey":b.get("dayKey"),"rowCounts":b.get("rowCounts"),"webhook":d.get("webhook")}, indent=2))'
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gvs-scorepulse-backup-${{ github.run_id }}
+          path: backup.json
+          retention-days: 90
