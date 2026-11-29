@@ -981,6 +981,19 @@ function EstruturaView({
                           run(async () => api.deleteAssunto(a.id).then(() => undefined))
                         }
                       />
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() =>
+                          run(async () => {
+                            const nome = await promptName("Nome do assunto (abaixo)");
+                            if (!nome) return;
+                            await api.addAssuntoAfter(a.id, nome);
+                          })
+                        }
+                      >
+                        +assunto abaixo
+                      </button>
                     </div>
                   </li>
                 ))}
