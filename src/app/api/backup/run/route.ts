@@ -8,7 +8,7 @@ import {
 
 /**
  * POST /api/backup/run
- * Auth: Bearer BACKUP_SECRET (cron) OR signed-in Cursor viewer (manual).
+ * Auth: Bearer BACKUP_SECRET (full DB cron) OR signed-in viewer (own data only).
  * Read-only export → stores JSON in app_backups; never truncates live tables.
  */
 export async function POST(request: Request) {
@@ -37,26 +37,49 @@ export async function POST(request: Request) {
     } catch {
       force = false;
     }
-  } else {
-    const url = new URL(request.url);
-    force = url.searchParams.get("force") === "1";
-    try {
-      const body = (await request.json().catch(() => ({}))) as {
-        force?: boolean;
-        trigger?: string;
-      };
-      if (body.force === true) force = true;
-      if (body.trigger === "cron" || body.trigger === "manual" || body.trigger === "lazy") {
-        trigger = body.trigger;
-      }
-    } catch {
-      /* empty body is fine for cron */
-    }
+
+    const result = await runBackup(trigger, {
+      force,
+      includePayload: false,
+      owner: { sub: viewer.sub, stage: viewer.stage },
+    });
+
+    return json({
+      ok: true,
+      skipped: result.skipped,
+      reason: result.reason,
+      backup: result.backup
+        ? {
+            id: result.backup.id,
+            dayKey: result.backup.day_key,
+            trigger: result.backup.trigger,
+            rowCounts: result.backup.row_counts,
+            createdAt: result.backup.created_at,
+          }
+        : undefined,
+      webhook: result.webhook,
+    });
   }
 
+  const url = new URL(request.url);
+  force = url.searchParams.get("force") === "1";
+  try {
+    const body = (await request.json().catch(() => ({}))) as {
+      force?: boolean;
+      trigger?: string;
+    };
+    if (body.force === true) force = true;
+    if (body.trigger === "cron" || body.trigger === "manual" || body.trigger === "lazy") {
+      trigger = body.trigger;
+    }
+  } catch {
+    /* empty body is fine for cron */
+  }
+
+  // Service credential: full-database snapshot (no owner scope).
   const result = await runBackup(trigger, {
     force,
-    includePayload: bySecret,
+    includePayload: true,
   });
 
   return json({
@@ -70,7 +93,7 @@ export async function POST(request: Request) {
           trigger: result.backup.trigger,
           rowCounts: result.backup.row_counts,
           createdAt: result.backup.created_at,
-          ...(result.backup.payload ? { payload: result.backup.payload } : {}),
+          payload: result.backup.payload,
         }
       : undefined,
     webhook: result.webhook,
