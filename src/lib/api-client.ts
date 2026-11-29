@@ -61,6 +61,11 @@ export const api = {
     req(`/api/topicos/${id}`, { method: "DELETE" }),
   addAssunto: (topicoId: string, nome: string) =>
     req("/api/assuntos", { method: "POST", body: JSON.stringify({ topicoId, nome }) }),
+  addAssuntoAfter: (afterAssuntoId: string, nome: string) =>
+    req("/api/assuntos", {
+      method: "POST",
+      body: JSON.stringify({ afterAssuntoId, nome }),
+    }),
   renameAssunto: (id: string, nome: string) =>
     req(`/api/assuntos/${id}`, { method: "PATCH", body: JSON.stringify({ nome }) }),
   deleteAssunto: (id: string) =>

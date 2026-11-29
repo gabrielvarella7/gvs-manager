@@ -822,6 +822,17 @@ h2 {
   margin: 0.55rem 0 0.75rem;
 }
 
+.colar-lista-panel .btn.primary {
+  background: color-mix(in srgb, var(--ok) 16%, #fff);
+  border-color: color-mix(in srgb, var(--ok) 40%, #bbb);
+  color: var(--green);
+}
+
+.colar-lista-panel .btn.ghost {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
 .import-box {
   margin-top: 1.25rem;
   padding-top: 1rem;

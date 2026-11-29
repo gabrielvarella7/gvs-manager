@@ -714,6 +714,29 @@ function AssuntoCard({
           >
             Renomear
           </button>
+          <ConfirmButton
+            label="Excluir"
+            confirm={`Excluir assunto “${assunto.nome}”?`}
+            className="btn ghost btn-renomear"
+            onConfirm={() =>
+              run(async () => api.deleteAssunto(assunto.id).then(() => undefined))
+            }
+          />
+          <button
+            type="button"
+            className="btn ghost btn-renomear"
+            onClick={() => {
+              void (async () => {
+                const nome = await promptName("Nome do assunto (abaixo)");
+                if (!nome) return;
+                await run(async () => {
+                  await api.addAssuntoAfter(assunto.id, nome);
+                });
+              })();
+            }}
+          >
+            +assunto abaixo
+          </button>
         </div>
         <div className="assunto-side">
           <ConfirmButton

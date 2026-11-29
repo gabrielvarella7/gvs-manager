@@ -285,6 +285,36 @@ export async function addAssunto(
   return rows[0];
 }
 
+/** Insere um assunto logo após `afterAssuntoId` (entre ele e o próximo). */
+export async function addAssuntoAfter(
+  owner: Owner,
+  afterAssuntoId: string,
+  nome: string,
+): Promise<{ id: string; nome: string }> {
+  const ok = await ownedAssunto(owner, afterAssuntoId);
+  if (!ok) throw new AuthzError("Assunto não encontrado", 404);
+  const trimmed = nome.trim();
+  if (!trimmed) throw new AuthzError("Nome obrigatório");
+  const cur = await sql<{ topico_id: string; sort_order: number }>(
+    `select topico_id, sort_order from assuntos where id = $1`,
+    [afterAssuntoId],
+  );
+  if (!cur[0]) throw new AuthzError("Assunto não encontrado", 404);
+  const { topico_id: topicoId, sort_order: sortOrder } = cur[0];
+  await sql(
+    `update assuntos set sort_order = sort_order + 1
+     where topico_id = $1 and sort_order > $2`,
+    [topicoId, sortOrder],
+  );
+  const rows = await sql<{ id: string; nome: string }>(
+    `insert into assuntos (topico_id, nome, sort_order) values ($1, $2, $3)
+     returning id, nome`,
+    [topicoId, trimmed, sortOrder + 1],
+  );
+  await touchProfile(ok.profile_id);
+  return rows[0];
+}
+
 export async function renameAssunto(
   owner: Owner,
   assuntoId: string,
