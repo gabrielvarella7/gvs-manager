@@ -51,7 +51,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -768,6 +769,68 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+}
+
+.colar-lista-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 0.9rem;
+  background: var(--bg-elev);
+  color: var(--ink);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.colar-lista-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.colar-lista-panel textarea {
+  width: 100%;
+  min-height: 9rem;
+  resize: vertical;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 0.55rem 0.65rem;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.92rem;
+}
+
+.colar-lista-panel textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--grenat) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.colar-lista-panel .muted {
+  color: var(--ink-muted);
+}
+
+.struct-block .colar-lista-panel {
+  margin: 0.55rem 0 0.75rem;
+}
+
+.colar-lista-panel .btn.primary {
+  background: color-mix(in srgb, var(--ok) 16%, #fff);
+  border-color: color-mix(in srgb, var(--ok) 40%, #bbb);
+  color: var(--green);
+}
+
+.colar-lista-panel .btn.ghost {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
 }
 
 .import-box {

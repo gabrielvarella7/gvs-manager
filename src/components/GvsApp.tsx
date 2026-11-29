@@ -32,6 +32,77 @@ function assuntoLabel(ordem: number, nome: string): string {
   return orderLabel(ordem, nome);
 }
 
+/** Uma linha não vazia (após trim) = um tópico; ordem da lista. */
+function parseTopicLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function ColarListaTopicos({
+  materiaId,
+  run,
+  onDone,
+}: {
+  materiaId: string;
+  run: RunFn;
+  onDone?: () => void;
+}) {
+  const [text, setText] = useState("");
+  const preview = parseTopicLines(text);
+
+  return (
+    <div className="colar-lista-panel">
+      <label htmlFor={`colar-lista-${materiaId}`}>
+        Cole a lista (um tópico por linha)
+        <textarea
+          id={`colar-lista-${materiaId}`}
+          rows={8}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={
+            "Organização Político - Administrativa - Introdução\nOrganização Político - Administrativa - A Federação Brasileira"
+          }
+        />
+      </label>
+      <p className="muted dense">
+        {preview.length === 0
+          ? "Nenhuma linha válida ainda."
+          : `${preview.length} tópico${preview.length === 1 ? "" : "s"} serão criados na ordem.`}
+      </p>
+      <div className="row-actions">
+        <button
+          type="button"
+          className="btn primary"
+          disabled={preview.length === 0}
+          onClick={() =>
+            run(async () => {
+              const nomes = parseTopicLines(text);
+              if (nomes.length === 0) return;
+              await api.addTopicosBulk(materiaId, nomes);
+              setText("");
+              onDone?.();
+            })
+          }
+        >
+          Criar tópicos
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            setText("");
+            onDone?.();
+          }}
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 type NavTab =
   | { kind: "resumo" }
   | { kind: "materia"; materiaId: string }
@@ -387,11 +458,13 @@ function MateriaTabView({
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ASSUNTOS_PAGE);
+  const [colarAberto, setColarAberto] = useState(false);
 
-  // Ao trocar de matéria, fecha expansão.
+  // Ao trocar de matéria, fecha expansão e painel de colar.
   useEffect(() => {
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
+    setColarAberto(false);
   }, [materia.id]);
 
   function expand(topicoId: string) {
@@ -446,11 +519,29 @@ function MateriaTabView({
           >
             + Tópico
           </button>
+          <button
+            type="button"
+            className="btn"
+            aria-expanded={colarAberto}
+            onClick={() => setColarAberto((v) => !v)}
+          >
+            Colar lista
+          </button>
         </div>
       </div>
 
+      {colarAberto ? (
+        <ColarListaTopicos
+          materiaId={materia.id}
+          run={run}
+          onDone={() => setColarAberto(false)}
+        />
+      ) : null}
+
       {materia.topicos.length === 0 ? (
-        <p className="muted">Nenhum tópico ainda. Adicione o primeiro com nome.</p>
+        <p className="muted">
+          Nenhum tópico ainda. Adicione um a um ou use <strong>Colar lista</strong>.
+        </p>
       ) : (
         <ul className="topico-expand-list">
           {materia.topicos.map((t, ti) => {
@@ -554,6 +645,19 @@ function MateriaTabView({
                               mais topicos
                             </button>
                           ) : null}
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() =>
+                              run(async () => {
+                                const nome = await promptName("Nome do assunto");
+                                if (!nome) return;
+                                await api.addAssunto(t.id, nome);
+                              })
+                            }
+                          >
+                            + Assunto
+                          </button>
                           <button type="button" className="btn" onClick={collapse}>
                             recolher
                           </button>
@@ -609,6 +713,29 @@ function AssuntoCard({
             }}
           >
             Renomear
+          </button>
+          <ConfirmButton
+            label="Excluir"
+            confirm={`Excluir assunto “${assunto.nome}”?`}
+            className="btn ghost btn-renomear"
+            onConfirm={() =>
+              run(async () => api.deleteAssunto(assunto.id).then(() => undefined))
+            }
+          />
+          <button
+            type="button"
+            className="btn ghost btn-renomear"
+            onClick={() => {
+              void (async () => {
+                const nome = await promptName("Nome do assunto (abaixo)");
+                if (!nome) return;
+                await run(async () => {
+                  await api.addAssuntoAfter(assunto.id, nome);
+                });
+              })();
+            }}
+          >
+            +assunto abaixo
           </button>
         </div>
         <div className="assunto-side">
@@ -710,6 +837,8 @@ function EstruturaView({
   tree: TreePayload;
   run: RunFn;
 }) {
+  const [colarMateriaId, setColarMateriaId] = useState<string | null>(null);
+
   return (
     <section className="estrutura">
       <div className="page-head">
@@ -768,8 +897,25 @@ function EstruturaView({
               >
                 + Tópico
               </button>
+              <button
+                type="button"
+                className="btn"
+                aria-expanded={colarMateriaId === m.id}
+                onClick={() =>
+                  setColarMateriaId((cur) => (cur === m.id ? null : m.id))
+                }
+              >
+                Colar lista
+              </button>
             </div>
           </div>
+          {colarMateriaId === m.id ? (
+            <ColarListaTopicos
+              materiaId={m.id}
+              run={run}
+              onDone={() => setColarMateriaId(null)}
+            />
+          ) : null}
           {m.topicos.map((t, ti) => (
             <div key={t.id} className="struct-topico">
               <div className="struct-row">
@@ -835,6 +981,19 @@ function EstruturaView({
                           run(async () => api.deleteAssunto(a.id).then(() => undefined))
                         }
                       />
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() =>
+                          run(async () => {
+                            const nome = await promptName("Nome do assunto (abaixo)");
+                            if (!nome) return;
+                            await api.addAssuntoAfter(a.id, nome);
+                          })
+                        }
+                      >
+                        +assunto abaixo
+                      </button>
                     </div>
                   </li>
                 ))}
