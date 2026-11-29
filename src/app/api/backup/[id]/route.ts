@@ -1,32 +1,42 @@
 import { json, requireViewer } from "@/lib/auth";
-import { getBackup, restoreFromPayload, type BackupPayload } from "@/lib/backup";
+import {
+  backupVisibleToOwner,
+  getBackup,
+  restoreFromPayload,
+  scopePayloadToOwner,
+} from "@/lib/backup";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** GET /api/backup/:id — baixa o JSON completo do backup. */
+/** GET /api/backup/:id — JSON do backup, filtrado ao owner_sub do viewer. */
 export async function GET(request: Request, ctx: Ctx) {
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
 
+  const owner = { sub: viewer.sub, stage: viewer.stage };
   const { id } = await ctx.params;
   const backup = await getBackup(id);
-  if (!backup) {
+  if (!backup || !backupVisibleToOwner(backup, owner)) {
     return json({ error: "Backup não encontrado" }, { status: 404 });
   }
+
+  const payload = scopePayloadToOwner(backup.payload, owner);
 
   return json({
     id: backup.id,
     dayKey: backup.day_key,
     trigger: backup.trigger,
-    rowCounts: backup.row_counts,
+    rowCounts: Object.fromEntries(
+      Object.entries(payload.tables).map(([k, rows]) => [k, rows.length]),
+    ),
     createdAt: backup.created_at,
-    payload: backup.payload,
+    payload,
   });
 }
 
 /**
- * POST /api/backup/:id — restaura por upsert (nunca DELETE/TRUNCATE).
- * Body: { "confirm": "RESTORE" }
+ * POST /api/backup/:id — restaura só dados do viewer (upsert, nunca DELETE/TRUNCATE).
+ * Body: { "confirm": "RESTORE" } — client-supplied payload is rejected.
  */
 export async function POST(request: Request, ctx: Ctx) {
   const viewer = await requireViewer(request);
@@ -34,7 +44,7 @@ export async function POST(request: Request, ctx: Ctx) {
 
   const body = (await request.json().catch(() => ({}))) as {
     confirm?: string;
-    payload?: BackupPayload;
+    payload?: unknown;
   };
   if (body.confirm !== "RESTORE") {
     return json(
@@ -45,17 +55,23 @@ export async function POST(request: Request, ctx: Ctx) {
       { status: 400 },
     );
   }
-
-  const { id } = await ctx.params;
-  let payload = body.payload;
-  if (!payload) {
-    const backup = await getBackup(id);
-    if (!backup) {
-      return json({ error: "Backup não encontrado" }, { status: 404 });
-    }
-    payload = backup.payload;
+  if (body.payload !== undefined) {
+    return json(
+      {
+        error:
+          "Payload customizado não é aceito. Restaure apenas a partir de um backup armazenado.",
+      },
+      { status: 400 },
+    );
   }
 
-  const stats = await restoreFromPayload(payload);
-  return json({ ok: true, mode: "upsert-only", stats });
+  const owner = { sub: viewer.sub, stage: viewer.stage };
+  const { id } = await ctx.params;
+  const backup = await getBackup(id);
+  if (!backup || !backupVisibleToOwner(backup, owner)) {
+    return json({ error: "Backup não encontrado" }, { status: 404 });
+  }
+
+  const stats = await restoreFromPayload(backup.payload, owner);
+  return json({ ok: true, mode: "upsert-only-owner-scoped", stats });
 }

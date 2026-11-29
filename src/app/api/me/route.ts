@@ -5,10 +5,13 @@ export async function GET(request: Request) {
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
 
-  // Fallback se o cron externo falhar: após 06:00 America/Sao_Paulo, gera o backup do dia.
+  // Fallback se o cron externo falhar: após 06:00 America/Sao_Paulo, backup só deste viewer.
   let dailyBackup: { skipped: boolean; id?: string } | undefined;
   try {
-    const result = await maybeLazyDailyBackup();
+    const result = await maybeLazyDailyBackup({
+      sub: viewer.sub,
+      stage: viewer.stage,
+    });
     if (result) {
       dailyBackup = {
         skipped: result.skipped,
