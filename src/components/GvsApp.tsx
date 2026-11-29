@@ -645,6 +645,19 @@ function MateriaTabView({
                               mais topicos
                             </button>
                           ) : null}
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() =>
+                              run(async () => {
+                                const nome = await promptName("Nome do assunto");
+                                if (!nome) return;
+                                await api.addAssunto(t.id, nome);
+                              })
+                            }
+                          >
+                            + Assunto
+                          </button>
                           <button type="button" className="btn" onClick={collapse}>
                             recolher
                           </button>
