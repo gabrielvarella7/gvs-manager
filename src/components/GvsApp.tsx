@@ -15,9 +15,21 @@ function materiaTabLabel(nome: string): string {
   return nome;
 }
 
-/** Prefixo visual `N- `; o nome persistido fica sem número. */
-function assuntoLabel(ordem: number, nome: string): string {
+/** Prefixo visual `N- `; o nome persistido fica sem número (matéria, tópico, assunto). */
+function orderLabel(ordem: number, nome: string): string {
   return `${ordem}- ${nome}`;
+}
+
+function materiaLabel(ordem: number, nome: string): string {
+  return orderLabel(ordem, materiaTabLabel(nome));
+}
+
+function topicoLabel(ordem: number, nome: string): string {
+  return orderLabel(ordem, nome);
+}
+
+function assuntoLabel(ordem: number, nome: string): string {
+  return orderLabel(ordem, nome);
 }
 
 type NavTab =
@@ -154,17 +166,17 @@ export function GvsApp() {
           >
             Resumo
           </button>
-          {materias.map((m) => (
+          {materias.map((m, i) => (
             <button
               key={m.id}
               type="button"
               className={
                 nav.kind === "materia" && nav.materiaId === m.id ? "tab on" : "tab"
               }
-              title={m.nome}
+              title={materiaLabel(i + 1, m.nome)}
               onClick={() => setNav({ kind: "materia", materiaId: m.id })}
             >
-              {materiaTabLabel(m.nome)}
+              {materiaLabel(i + 1, m.nome)}
             </button>
           ))}
           <button
@@ -248,7 +260,11 @@ export function GvsApp() {
         ) : nav.kind === "estrutura" ? (
           <EstruturaView tree={tree} run={run} />
         ) : nav.kind === "materia" && materiaAtiva ? (
-          <MateriaTabView materia={materiaAtiva} run={run} />
+          <MateriaTabView
+            materia={materiaAtiva}
+            ordem={materias.findIndex((m) => m.id === materiaAtiva.id) + 1}
+            run={run}
+          />
         ) : (
           <VisaoGeral
             tree={tree}
@@ -309,11 +325,11 @@ function VisaoGeral({
         </button>
       </div>
       <div className="materia-grid">
-        {tree.materias.map((m) => (
+        {tree.materias.map((m, mi) => (
           <article key={m.id} className="materia-block">
             <header className="materia-head">
               <button type="button" className="linkish" onClick={() => onOpenMateria(m.id)}>
-                {materiaTabLabel(m.nome)}
+                {materiaLabel(mi + 1, m.nome)}
               </button>
               <div className="media-label">
                 <span>MÉDIA</span>
@@ -339,14 +355,14 @@ function VisaoGeral({
               </p>
             ) : (
               <ul className="topic-list">
-                {m.topicos.map((t) => (
+                {m.topicos.map((t, ti) => (
                   <li key={t.id}>
                     <button
                       type="button"
                       className="topic-row"
                       onClick={() => onOpenMateria(m.id)}
                     >
-                      <span>{t.nome}</span>
+                      <span>{topicoLabel(ti + 1, t.nome)}</span>
                       <Score value={t.media} />
                     </button>
                   </li>
@@ -362,9 +378,11 @@ function VisaoGeral({
 
 function MateriaTabView({
   materia,
+  ordem,
   run,
 }: {
   materia: MateriaNode;
+  ordem: number;
   run: RunFn;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -390,7 +408,7 @@ function MateriaTabView({
     <section className="detail materia-tab">
       <div className="page-head">
         <div>
-          <h1>{materiaTabLabel(materia.nome)}</h1>
+          <h1>{materiaLabel(ordem, materia.nome)}</h1>
           <p className="muted">
             MÉDIA <Score value={materia.media} />
           </p>
@@ -435,7 +453,7 @@ function MateriaTabView({
         <p className="muted">Nenhum tópico ainda. Adicione o primeiro com nome.</p>
       ) : (
         <ul className="topico-expand-list">
-          {materia.topicos.map((t) => {
+          {materia.topicos.map((t, ti) => {
             const open = expandedId === t.id;
             const shown = open ? t.assuntos.slice(0, visibleCount) : [];
             const hasMore = open && visibleCount < t.assuntos.length;
@@ -444,7 +462,7 @@ function MateriaTabView({
               <li key={t.id} className={open ? "topico-card open" : "topico-card"}>
                 <div className="topico-card-head">
                   <div className="topico-card-title">
-                    <span className="topico-name">{t.nome}</span>
+                    <span className="topico-name">{topicoLabel(ti + 1, t.nome)}</span>
                     <span className="topico-meta">
                       MÉDIA DO TÓPICO <Score value={t.media} />
                       <span className="muted dense inline-count">
@@ -713,10 +731,10 @@ function EstruturaView({
           + Matéria
         </button>
       </div>
-      {tree.materias.map((m) => (
+      {tree.materias.map((m, mi) => (
         <article key={m.id} className="struct-block">
           <div className="struct-row">
-            <strong>{materiaTabLabel(m.nome)}</strong>
+            <strong>{materiaLabel(mi + 1, m.nome)}</strong>
             <div className="row-actions">
               <button
                 type="button"
@@ -752,10 +770,10 @@ function EstruturaView({
               </button>
             </div>
           </div>
-          {m.topicos.map((t) => (
+          {m.topicos.map((t, ti) => (
             <div key={t.id} className="struct-topico">
               <div className="struct-row">
-                <span>{t.nome}</span>
+                <span>{topicoLabel(ti + 1, t.nome)}</span>
                 <div className="row-actions">
                   <button
                     type="button"
