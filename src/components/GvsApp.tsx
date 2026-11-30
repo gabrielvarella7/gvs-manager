@@ -426,7 +426,7 @@ function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
   if (min === null || porPdf === null) return null;
   return (
     <span className="topic-min-stack">
-      <span className="topic-min-volume">min {min}</span>
+      <span className="topic-min-volume">meta: {min}</span>
       <span className="topic-min-pdf">{porPdf}/pdf</span>
     </span>
   );
