@@ -40,6 +40,14 @@ export function minVolumeEstimado(qtdAssuntos: number): number | null {
   return 300;
 }
 
+/** Questões/PDF para atingir o piso: ceil(min / assuntos). Sem assuntos → null. */
+export function minQuestoesPorPdf(qtdAssuntos: number): number | null {
+  const min = minVolumeEstimado(qtdAssuntos);
+  if (min === null) return null;
+  const n = Math.trunc(qtdAssuntos);
+  return Math.ceil(min / n);
+}
+
 export function scoreTone(value: number | null | undefined): "ok" | "low" | "empty" {
   if (value === null || value === undefined || Number.isNaN(value)) return "empty";
   return value >= 70 ? "ok" : "low";
