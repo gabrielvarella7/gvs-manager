@@ -507,12 +507,14 @@ export async function loadTree(
   for (const a of assuntos) {
     const entries = histByAssunto.get(a.id) ?? [];
     const u20 = acumuladoU20(entries.map((e) => e.percentual));
+    const total = entries.reduce((sum, e) => sum + e.quantidade, 0);
     const recentes = entries.slice(-8).reverse();
     const node: AssuntoNode = {
       id: a.id,
       nome: a.nome,
       sort_order: a.sort_order,
       u20,
+      total,
       recentes,
     };
     const list = assuntosByTopico.get(a.topico_id) ?? [];
@@ -526,11 +528,13 @@ export async function loadTree(
     const media = mediaSimples(
       as.map((x) => x.u20).filter((v): v is number => v !== null),
     );
+    const total = as.reduce((sum, x) => sum + x.total, 0);
     const node: TopicoNode = {
       id: t.id,
       nome: t.nome,
       sort_order: t.sort_order,
       media,
+      total,
       assuntos: as,
     };
     const list = topicosByMateria.get(t.materia_id) ?? [];
@@ -543,11 +547,13 @@ export async function loadTree(
     const media = mediaSimples(
       ts.map((x) => x.media).filter((v): v is number => v !== null),
     );
+    const total = ts.reduce((sum, x) => sum + x.total, 0);
     return {
       id: m.id,
       nome: m.nome,
       sort_order: m.sort_order,
       media,
+      total,
       topicos: ts,
     };
   });
