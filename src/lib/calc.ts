@@ -27,6 +27,19 @@ export function formatAbs(value: number): string {
   return String(n).padStart(2, "0");
 }
 
+/**
+ * Piso do Volume Total Estimado (aba Estratégia), pela qtd. de assuntos no tópico.
+ * 1–6 → 30 · 7–12 → 140 · 13–30 → 195 · >30 → 300. Sem assuntos → null.
+ */
+export function minVolumeEstimado(qtdAssuntos: number): number | null {
+  const n = Number.isFinite(qtdAssuntos) ? Math.max(0, Math.trunc(qtdAssuntos)) : 0;
+  if (n <= 0) return null;
+  if (n <= 6) return 30;
+  if (n <= 12) return 140;
+  if (n <= 30) return 195;
+  return 300;
+}
+
 export function scoreTone(value: number | null | undefined): "ok" | "low" | "empty" {
   if (value === null || value === undefined || Number.isNaN(value)) return "empty";
   return value >= 70 ? "ok" : "low";
