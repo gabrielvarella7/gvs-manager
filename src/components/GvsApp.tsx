@@ -410,6 +410,11 @@ const ESTRATEGIA_ROWS = [
   },
 ] as const;
 
+function meetsMinVolume(total: number, qtdAssuntos: number): boolean {
+  const min = minVolumeEstimado(qtdAssuntos);
+  return min !== null && total >= min;
+}
+
 function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
   const min = minVolumeEstimado(qtdAssuntos);
   const porPdf = minQuestoesPorPdf(qtdAssuntos);
@@ -417,7 +422,7 @@ function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
   return (
     <span className="topic-min-stack">
       <span className="topic-min-volume">min {min}</span>
-      <span className="topic-min-volume topic-min-pdf">{porPdf}/pdf</span>
+      <span className="topic-min-pdf">{porPdf}/pdf</span>
     </span>
   );
 }
@@ -548,7 +553,15 @@ function VisaoGeral({
                       <span className="topic-row-nums">
                         <Score value={t.media} />
                         <span className="topic-totais-stack">
-                          <span className="topic-totais">{formatAbs(t.total)}</span>
+                          <span
+                            className={
+                              meetsMinVolume(t.total, t.assuntos.length)
+                                ? "topic-totais met-min"
+                                : "topic-totais"
+                            }
+                          >
+                            {formatAbs(t.total)}
+                          </span>
                           <TopicMinVolume qtdAssuntos={t.assuntos.length} />
                         </span>
                       </span>
@@ -678,7 +691,15 @@ function MateriaTabView({
                       </span>
                     </span>
                     <span className="topico-totais-stack">
-                      <span className="topico-totais-line">Totais: {formatAbs(t.total)}</span>
+                      <span
+                        className={
+                          meetsMinVolume(t.total, t.assuntos.length)
+                            ? "topico-totais-line met-min"
+                            : "topico-totais-line"
+                        }
+                      >
+                        Totais: {formatAbs(t.total)}
+                      </span>
                       <TopicMinVolume qtdAssuntos={t.assuntos.length} />
                     </span>
                   </div>
