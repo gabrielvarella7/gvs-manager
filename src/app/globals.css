@@ -22,6 +22,8 @@
   --low-dim: rgba(110, 26, 44, 0.16);
   --danger: #541320;
   --focus: #ffffff;
+  /* Azul claro: piso estratégico (min volume) sob totais do tópico */
+  --min-volume: #5ba3d9;
   --shadow: 0 3px 14px rgba(2, 22, 12, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --font-sans: var(--font-dm-sans), "Segoe UI", sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
@@ -400,8 +402,16 @@ h2 {
   color: var(--ink-muted);
 }
 
-.topico-totais-line {
+.topico-totais-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
   margin-top: 0.05rem;
+}
+
+.topico-totais-line {
+  margin-top: 0;
 }
 
 .topic-list {
@@ -441,13 +451,36 @@ h2 {
   flex-shrink: 0;
 }
 
+.topic-totais-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.02rem;
+  min-width: 1.6rem;
+}
+
 .topic-totais {
   font-family: var(--font-mono);
   font-size: 0.82rem;
   color: var(--ink-muted);
-  min-width: 1.6rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.topic-min-volume {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--min-volume);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.topico-totais-stack .topic-min-volume {
+  font-size: 0.72rem;
+  text-align: left;
 }
 
 .topic-row:hover {

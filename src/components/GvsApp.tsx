@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
-import { formatAbs } from "@/lib/calc";
+import { formatAbs, minVolumeEstimado } from "@/lib/calc";
 import type { AssuntoNode, MateriaNode, Profile, TreePayload } from "@/lib/types";
 import { Score } from "./Score";
 import { ConfirmButton, promptName } from "./PromptName";
@@ -374,12 +374,13 @@ function EmptyProfiles({ onCreate }: { onCreate: () => void }) {
   );
 }
 
+/** Faixas da tabela Estratégia; low end do Volume Total = `minVolumeEstimado`. */
 const ESTRATEGIA_ROWS = [
   {
     tamanho: "Pequeno (Ex: Tópico 4)",
     qtdAssuntos: "1 a 6 assuntos",
     questoesPorPdf: "30 a 40 questões",
-    volumeTotal: "30 a 240 questões",
+    volumeTotal: `${minVolumeEstimado(1)} a 240 questões`,
     logica:
       "Como há poucos PDFs, cada um carrega um peso alto do tópico. Você precisa de volume maior por aula para fixar.",
   },
@@ -387,7 +388,7 @@ const ESTRATEGIA_ROWS = [
     tamanho: "Médio (Padrão)",
     qtdAssuntos: "7 a 12 assuntos",
     questoesPorPdf: "20 a 25 questões",
-    volumeTotal: "140 a 300 questões",
+    volumeTotal: `${minVolumeEstimado(7)} a 300 questões`,
     logica:
       "Equilíbrio ideal. Suficiente para identificar o padrão de cobrança da banca sem travar o avanço no edital.",
   },
@@ -395,7 +396,7 @@ const ESTRATEGIA_ROWS = [
     tamanho: "Grande (Ex: Tópico 2)",
     qtdAssuntos: "13 a 30 assuntos",
     questoesPorPdf: "15 a 20 questões",
-    volumeTotal: "195 a 600 questões",
+    volumeTotal: `${minVolumeEstimado(13)} a 600 questões`,
     logica:
       "Os assuntos são muito fatiados (ex: Avaliação de Cargos I e II). Fazer 15 questões bem corrigidas por PDF já esgota as pegadinhas.",
   },
@@ -403,11 +404,17 @@ const ESTRATEGIA_ROWS = [
     tamanho: "Gigante / Raro",
     qtdAssuntos: "Mais de 30 (até 60+)",
     questoesPorPdf: "10 a 15 questões",
-    volumeTotal: "300 a 900 questões",
+    volumeTotal: `${minVolumeEstimado(31)} a 900 questões`,
     logica:
       "Foco total em engenharia reversa. O volume total já será massivo pela própria quantidade de aulas; priorize questões da sua banca.",
   },
 ] as const;
+
+function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
+  const min = minVolumeEstimado(qtdAssuntos);
+  if (min === null) return null;
+  return <span className="topic-min-volume">min {min}</span>;
+}
 
 function EstrategiaView() {
   return (
@@ -534,7 +541,10 @@ function VisaoGeral({
                       <span className="topic-row-name">{topicoLabel(ti + 1, t.nome)}</span>
                       <span className="topic-row-nums">
                         <Score value={t.media} />
-                        <span className="topic-totais">{formatAbs(t.total)}</span>
+                        <span className="topic-totais-stack">
+                          <span className="topic-totais">{formatAbs(t.total)}</span>
+                          <TopicMinVolume qtdAssuntos={t.assuntos.length} />
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -661,7 +671,10 @@ function MateriaTabView({
                         {t.assuntos.length} assunto{t.assuntos.length === 1 ? "" : "s"}
                       </span>
                     </span>
-                    <span className="topico-totais-line">Totais: {formatAbs(t.total)}</span>
+                    <span className="topico-totais-stack">
+                      <span className="topico-totais-line">Totais: {formatAbs(t.total)}</span>
+                      <TopicMinVolume qtdAssuntos={t.assuntos.length} />
+                    </span>
                   </div>
                   <div className="row-actions">
                     <button
