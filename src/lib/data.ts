@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { acumuladoU20, mediaSimples } from "./calc";
+import { acumuladoU20, janelaU20, razaoPonderada } from "./calc";
 import {
   MATERIA_RENAMES,
   SEED_MATERIAS,
@@ -503,10 +503,19 @@ export async function loadTree(
     histByAssunto.set(h.assunto_id, list);
   }
 
+  /** Janelas U20 (últimos ≤20 blocos) por assunto — para rollup ponderado. */
+  const u20WindowByAssunto = new Map<string, { acertos: number; quantidade: number }>();
+
   const assuntosByTopico = new Map<string, AssuntoNode[]>();
   for (const a of assuntos) {
     const entries = histByAssunto.get(a.id) ?? [];
-    const u20 = acumuladoU20(entries.map((e) => e.percentual));
+    const blocos = entries.map((e) => ({
+      acertos: e.acertos,
+      quantidade: e.quantidade,
+    }));
+    const window = janelaU20(blocos);
+    u20WindowByAssunto.set(a.id, window);
+    const u20 = acumuladoU20(blocos);
     const total = entries.reduce((sum, e) => sum + e.quantidade, 0);
     const recentes = entries.slice(-8).reverse();
     const node: AssuntoNode = {
@@ -522,11 +531,22 @@ export async function loadTree(
     assuntosByTopico.set(a.topico_id, list);
   }
 
+  /** Janela U20 agregada por tópico (soma das janelas dos assuntos). */
+  const u20WindowByTopico = new Map<string, { acertos: number; quantidade: number }>();
+
   const topicosByMateria = new Map<string, TopicoNode[]>();
   for (const t of topicos) {
     const as = assuntosByTopico.get(t.id) ?? [];
-    const media = mediaSimples(
-      as.map((x) => x.u20).filter((v): v is number => v !== null),
+    const windowBlocos = as.map(
+      (x) => u20WindowByAssunto.get(x.id) ?? { acertos: 0, quantidade: 0 },
+    );
+    const topicWindow = {
+      acertos: windowBlocos.reduce((s, b) => s + b.acertos, 0),
+      quantidade: windowBlocos.reduce((s, b) => s + b.quantidade, 0),
+    };
+    u20WindowByTopico.set(t.id, topicWindow);
+    const media = razaoPonderada(
+      topicWindow.quantidade > 0 ? [topicWindow] : [],
     );
     const total = as.reduce((sum, x) => sum + x.total, 0);
     const node: TopicoNode = {
@@ -544,8 +564,11 @@ export async function loadTree(
 
   const materiaNodes: MateriaNode[] = materias.map((m) => {
     const ts = topicosByMateria.get(m.id) ?? [];
-    const media = mediaSimples(
-      ts.map((x) => x.media).filter((v): v is number => v !== null),
+    const windowBlocos = ts.map(
+      (x) => u20WindowByTopico.get(x.id) ?? { acertos: 0, quantidade: 0 },
+    );
+    const media = razaoPonderada(
+      windowBlocos.filter((b) => b.quantidade > 0),
     );
     const total = ts.reduce((sum, x) => sum + x.total, 0);
     return {
