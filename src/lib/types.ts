@@ -21,6 +21,8 @@ export type AssuntoNode = {
   nome: string;
   sort_order: number;
   u20: number | null;
+  /** Soma das questões (`quantidade`) de todos os blocos do histórico. */
+  total: number;
   recentes: HistoricoEntry[];
 };
 
@@ -29,6 +31,8 @@ export type TopicoNode = {
   nome: string;
   sort_order: number;
   media: number | null;
+  /** Soma dos totais de todos os assuntos do tópico. */
+  total: number;
   assuntos: AssuntoNode[];
 };
 
@@ -37,6 +41,8 @@ export type MateriaNode = {
   nome: string;
   sort_order: number;
   media: number | null;
+  /** Soma dos totais de todos os tópicos da matéria. */
+  total: number;
   topicos: TopicoNode[];
 };
 

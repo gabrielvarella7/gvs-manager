@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
+import { formatAbs } from "@/lib/calc";
 import type { AssuntoNode, MateriaNode, Profile, TreePayload } from "@/lib/types";
 import { Score } from "./Score";
 import { ConfirmButton, promptName } from "./PromptName";
@@ -405,6 +406,7 @@ function VisaoGeral({
               <div className="media-label">
                 <span>MÉDIA</span>
                 <Score value={m.media} size="lg" />
+                <span className="totais-line">Totais: {formatAbs(m.total)}</span>
               </div>
             </header>
             {m.topicos.length === 0 ? (
@@ -433,8 +435,11 @@ function VisaoGeral({
                       className="topic-row"
                       onClick={() => onOpenMateria(m.id)}
                     >
-                      <span>{topicoLabel(ti + 1, t.nome)}</span>
-                      <Score value={t.media} />
+                      <span className="topic-row-name">{topicoLabel(ti + 1, t.nome)}</span>
+                      <span className="topic-row-nums">
+                        <Score value={t.media} />
+                        <span className="topic-totais">{formatAbs(t.total)}</span>
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -560,6 +565,7 @@ function MateriaTabView({
                         {t.assuntos.length} assunto{t.assuntos.length === 1 ? "" : "s"}
                       </span>
                     </span>
+                    <span className="topico-totais-line">Totais: {formatAbs(t.total)}</span>
                   </div>
                   <div className="row-actions">
                     <button
@@ -751,6 +757,7 @@ function AssuntoCard({
           <div className="u20">
             <span>ACUMULADO U20</span>
             <Score value={assunto.u20} size="lg" />
+            <span className="chip total-chip">Total {formatAbs(assunto.total)}</span>
           </div>
         </div>
       </div>

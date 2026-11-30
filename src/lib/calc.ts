@@ -21,6 +21,12 @@ export function formatPct(value: number | null | undefined): string {
   return `${value.toFixed(1).replace(".", ",")}%`;
 }
 
+/** Absolutos (≥2 dígitos): 5 → "05", 15 → "15", 100 → "100". */
+export function formatAbs(value: number): string {
+  const n = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+  return String(n).padStart(2, "0");
+}
+
 export function scoreTone(value: number | null | undefined): "ok" | "low" | "empty" {
   if (value === null || value === undefined || Number.isNaN(value)) return "empty";
   return value >= 70 ? "ok" : "low";
