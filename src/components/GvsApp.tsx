@@ -410,6 +410,16 @@ const ESTRATEGIA_ROWS = [
   },
 ] as const;
 
+function meetsMinVolume(total: number, qtdAssuntos: number): boolean {
+  const min = minVolumeEstimado(qtdAssuntos);
+  return min !== null && total >= min;
+}
+
+function meetsPerPdf(total: number, qtdAssuntos: number): boolean {
+  const porPdf = minQuestoesPorPdf(qtdAssuntos);
+  return porPdf !== null && total >= porPdf;
+}
+
 function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
   const min = minVolumeEstimado(qtdAssuntos);
   const porPdf = minQuestoesPorPdf(qtdAssuntos);
@@ -417,7 +427,7 @@ function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
   return (
     <span className="topic-min-stack">
       <span className="topic-min-volume">min {min}</span>
-      <span className="topic-min-volume topic-min-pdf">{porPdf}/pdf</span>
+      <span className="topic-min-pdf">{porPdf}/pdf</span>
     </span>
   );
 }
@@ -548,7 +558,15 @@ function VisaoGeral({
                       <span className="topic-row-nums">
                         <Score value={t.media} />
                         <span className="topic-totais-stack">
-                          <span className="topic-totais">{formatAbs(t.total)}</span>
+                          <span
+                            className={
+                              meetsMinVolume(t.total, t.assuntos.length)
+                                ? "topic-totais met-min"
+                                : "topic-totais"
+                            }
+                          >
+                            {formatAbs(t.total)}
+                          </span>
                           <TopicMinVolume qtdAssuntos={t.assuntos.length} />
                         </span>
                       </span>
@@ -678,7 +696,15 @@ function MateriaTabView({
                       </span>
                     </span>
                     <span className="topico-totais-stack">
-                      <span className="topico-totais-line">Totais: {formatAbs(t.total)}</span>
+                      <span
+                        className={
+                          meetsMinVolume(t.total, t.assuntos.length)
+                            ? "topico-totais-line met-min"
+                            : "topico-totais-line"
+                        }
+                      >
+                        Totais: {formatAbs(t.total)}
+                      </span>
                       <TopicMinVolume qtdAssuntos={t.assuntos.length} />
                     </span>
                   </div>
@@ -748,6 +774,7 @@ function MateriaTabView({
                               key={a.id}
                               assunto={a}
                               ordem={i + 1}
+                              qtdAssuntos={t.assuntos.length}
                               run={run}
                             />
                           ))}
@@ -799,13 +826,17 @@ function MateriaTabView({
 function AssuntoCard({
   assunto,
   ordem,
+  qtdAssuntos,
   run,
 }: {
   assunto: AssuntoNode;
   ordem: number;
+  qtdAssuntos: number;
   run: RunFn;
 }) {
   const display = assuntoLabel(ordem, assunto.nome);
+  const porPdf = minQuestoesPorPdf(qtdAssuntos);
+  const totalMetPdf = meetsPerPdf(assunto.total, qtdAssuntos);
   return (
     <article className="assunto-row">
       <div className="assunto-main">
@@ -872,7 +903,17 @@ function AssuntoCard({
           <div className="u20">
             <span>ACUMULADO U20</span>
             <Score value={assunto.u20} size="lg" />
-            <span className="chip total-chip">Total {formatAbs(assunto.total)}</span>
+            <span className="assunto-total-stack">
+              <span className="chip total-chip">
+                Total{" "}
+                <span className={totalMetPdf ? "total-digits met-min" : "total-digits"}>
+                  {formatAbs(assunto.total)}
+                </span>
+              </span>
+              {porPdf !== null ? (
+                <span className="topic-min-pdf assunto-min-pdf">{porPdf}/pdf</span>
+              ) : null}
+            </span>
           </div>
         </div>
       </div>
