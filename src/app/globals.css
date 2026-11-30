@@ -476,6 +476,11 @@ h2 {
   color: var(--total-met);
 }
 
+.topic-totais.met-min,
+.topico-totais-line.met-min .total-digits {
+  font-weight: 700;
+}
+
 .topic-min-stack {
   display: inline-flex;
   flex-direction: column;
@@ -641,6 +646,7 @@ h2 {
 
 .total-digits.met-min {
   color: var(--total-met);
+  font-weight: 700;
 }
 
 .assunto-min-pdf {
