@@ -703,7 +703,8 @@ function MateriaTabView({
                             : "topico-totais-line"
                         }
                       >
-                        Totais: {formatAbs(t.total)}
+                        Totais:{" "}
+                        <span className="total-digits">{formatAbs(t.total)}</span>
                       </span>
                       <TopicMinVolume qtdAssuntos={t.assuntos.length} />
                     </span>
