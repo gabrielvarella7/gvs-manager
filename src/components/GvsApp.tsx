@@ -415,6 +415,11 @@ function meetsMinVolume(total: number, qtdAssuntos: number): boolean {
   return min !== null && total >= min;
 }
 
+function meetsPerPdf(total: number, qtdAssuntos: number): boolean {
+  const porPdf = minQuestoesPorPdf(qtdAssuntos);
+  return porPdf !== null && total >= porPdf;
+}
+
 function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
   const min = minVolumeEstimado(qtdAssuntos);
   const porPdf = minQuestoesPorPdf(qtdAssuntos);
@@ -769,6 +774,7 @@ function MateriaTabView({
                               key={a.id}
                               assunto={a}
                               ordem={i + 1}
+                              qtdAssuntos={t.assuntos.length}
                               run={run}
                             />
                           ))}
@@ -820,13 +826,17 @@ function MateriaTabView({
 function AssuntoCard({
   assunto,
   ordem,
+  qtdAssuntos,
   run,
 }: {
   assunto: AssuntoNode;
   ordem: number;
+  qtdAssuntos: number;
   run: RunFn;
 }) {
   const display = assuntoLabel(ordem, assunto.nome);
+  const porPdf = minQuestoesPorPdf(qtdAssuntos);
+  const totalMetPdf = meetsPerPdf(assunto.total, qtdAssuntos);
   return (
     <article className="assunto-row">
       <div className="assunto-main">
@@ -893,7 +903,17 @@ function AssuntoCard({
           <div className="u20">
             <span>ACUMULADO U20</span>
             <Score value={assunto.u20} size="lg" />
-            <span className="chip total-chip">Total {formatAbs(assunto.total)}</span>
+            <span className="assunto-total-stack">
+              <span className="chip total-chip">
+                Total{" "}
+                <span className={totalMetPdf ? "total-digits met-min" : "total-digits"}>
+                  {formatAbs(assunto.total)}
+                </span>
+              </span>
+              {porPdf !== null ? (
+                <span className="topic-min-pdf assunto-min-pdf">{porPdf}/pdf</span>
+              ) : null}
+            </span>
           </div>
         </div>
       </div>
