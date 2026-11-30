@@ -900,6 +900,73 @@ h2 {
   padding: 1.25rem;
 }
 
+.estrategia-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.estrategia-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.estrategia-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.estrategia-table th,
+.estrategia-table td {
+  padding: 0.7rem 0.85rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.estrategia-table th {
+  background: color-mix(in srgb, var(--green) 92%, #fff);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 2px solid color-mix(in srgb, var(--grenat) 70%, #fff);
+}
+
+.estrategia-table th.estrategia-col-questoes {
+  background: color-mix(in srgb, var(--grenat) 88%, #1a080c);
+  border-bottom-color: color-mix(in srgb, var(--grenat) 40%, #fff);
+}
+
+.estrategia-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--bg-row) 65%, #fff);
+}
+
+.estrategia-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.estrategia-tamanho {
+  font-weight: 650;
+  color: var(--green);
+}
+
+.estrategia-questoes {
+  display: inline-block;
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--grenat);
+  letter-spacing: -0.01em;
+}
+
+.estrategia-col-questoes {
+  white-space: nowrap;
+}
+
 @media (max-width: 760px) {
   .topbar {
     grid-template-columns: 1fr;
@@ -926,5 +993,59 @@ h2 {
 
   .page-head {
     flex-direction: column;
+  }
+
+  .estrategia-table thead {
+    display: none;
+  }
+
+  .estrategia-table,
+  .estrategia-table tbody,
+  .estrategia-table tr,
+  .estrategia-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .estrategia-table tr {
+    padding: 0.85rem 0.9rem 0.55rem;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .estrategia-table tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--bg-row) 55%, #fff);
+  }
+
+  .estrategia-table td {
+    padding: 0.28rem 0;
+    border-bottom: none;
+    white-space: normal;
+  }
+
+  .estrategia-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin-bottom: 0.12rem;
+  }
+
+  .estrategia-table td.estrategia-col-questoes {
+    margin: 0.35rem 0;
+    padding: 0.45rem 0.55rem;
+    background: color-mix(in srgb, var(--grenat) 10%, #fff);
+    border: 1px solid color-mix(in srgb, var(--grenat) 28%, #fff);
+    border-radius: var(--radius);
+  }
+
+  .estrategia-table td.estrategia-col-questoes::before {
+    color: var(--grenat);
+  }
+
+  .estrategia-questoes {
+    font-size: 1.08rem;
   }
 }

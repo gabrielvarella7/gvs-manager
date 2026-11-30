@@ -107,6 +107,7 @@ function ColarListaTopicos({
 type NavTab =
   | { kind: "resumo" }
   | { kind: "materia"; materiaId: string }
+  | { kind: "estrategia" }
   | { kind: "estrutura" }
   | { kind: "perfis" };
 
@@ -253,6 +254,13 @@ export function GvsApp() {
           ))}
           <button
             type="button"
+            className={nav.kind === "estrategia" ? "tab on" : "tab"}
+            onClick={() => setNav({ kind: "estrategia" })}
+          >
+            Estratégia
+          </button>
+          <button
+            type="button"
             className={nav.kind === "estrutura" ? "tab on" : "tab"}
             onClick={() => setNav({ kind: "estrutura" })}
           >
@@ -311,6 +319,8 @@ export function GvsApp() {
       <main className="main">
         {nav.kind === "perfis" ? (
           <PerfisView profiles={profiles} activeId={activeId} run={run} />
+        ) : nav.kind === "estrategia" ? (
+          <EstrategiaView />
         ) : !active || !tree ? (
           <EmptyProfiles
             onCreate={() =>
@@ -360,6 +370,92 @@ function EmptyProfiles({ onCreate }: { onCreate: () => void }) {
       <button type="button" className="btn primary" onClick={onCreate}>
         Criar perfil
       </button>
+    </section>
+  );
+}
+
+const ESTRATEGIA_ROWS = [
+  {
+    tamanho: "Pequeno (Ex: Tópico 4)",
+    qtdAssuntos: "1 a 6 assuntos",
+    questoesPorPdf: "30 a 40 questões",
+    volumeTotal: "30 a 240 questões",
+    logica:
+      "Como há poucos PDFs, cada um carrega um peso alto do tópico. Você precisa de volume maior por aula para fixar.",
+  },
+  {
+    tamanho: "Médio (Padrão)",
+    qtdAssuntos: "7 a 12 assuntos",
+    questoesPorPdf: "20 a 25 questões",
+    volumeTotal: "140 a 300 questões",
+    logica:
+      "Equilíbrio ideal. Suficiente para identificar o padrão de cobrança da banca sem travar o avanço no edital.",
+  },
+  {
+    tamanho: "Grande (Ex: Tópico 2)",
+    qtdAssuntos: "13 a 30 assuntos",
+    questoesPorPdf: "15 a 20 questões",
+    volumeTotal: "195 a 600 questões",
+    logica:
+      "Os assuntos são muito fatiados (ex: Avaliação de Cargos I e II). Fazer 15 questões bem corrigidas por PDF já esgota as pegadinhas.",
+  },
+  {
+    tamanho: "Gigante / Raro",
+    qtdAssuntos: "Mais de 30 (até 60+)",
+    questoesPorPdf: "10 a 15 questões",
+    volumeTotal: "300 a 900 questões",
+    logica:
+      "Foco total em engenharia reversa. O volume total já será massivo pela própria quantidade de aulas; priorize questões da sua banca.",
+  },
+] as const;
+
+function EstrategiaView() {
+  return (
+    <section className="estrategia">
+      <div className="page-head">
+        <div>
+          <h1>Estratégia de volume por tópico</h1>
+          <p className="muted">
+            Quantas questões fazer por PDF/aula conforme o tamanho do tópico no edital.
+          </p>
+        </div>
+      </div>
+
+      <div className="panel estrategia-panel">
+        <div className="estrategia-table-wrap" role="region" aria-label="Tabela estratégica" tabIndex={0}>
+          <table className="estrategia-table">
+            <thead>
+              <tr>
+                <th scope="col">Tamanho do Tópico</th>
+                <th scope="col">Qtd. de Assuntos (PDFs/Aulas)</th>
+                <th scope="col" className="estrategia-col-questoes">
+                  Questões por PDF (Pós-teoria)
+                </th>
+                <th scope="col">Volume Total Estimado no Tópico</th>
+                <th scope="col">Lógica Estratégica</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ESTRATEGIA_ROWS.map((row) => (
+                <tr key={row.tamanho}>
+                  <td data-label="Tamanho do Tópico">
+                    <strong className="estrategia-tamanho">{row.tamanho}</strong>
+                  </td>
+                  <td data-label="Qtd. de Assuntos (PDFs/Aulas)">{row.qtdAssuntos}</td>
+                  <td
+                    data-label="Questões por PDF (Pós-teoria)"
+                    className="estrategia-col-questoes"
+                  >
+                    <strong className="estrategia-questoes">{row.questoesPorPdf}</strong>
+                  </td>
+                  <td data-label="Volume Total Estimado no Tópico">{row.volumeTotal}</td>
+                  <td data-label="Lógica Estratégica">{row.logica}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
   );
 }
