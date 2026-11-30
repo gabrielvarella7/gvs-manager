@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
-import { formatAbs, minVolumeEstimado } from "@/lib/calc";
+import { formatAbs, minQuestoesPorPdf, minVolumeEstimado } from "@/lib/calc";
 import type { AssuntoNode, MateriaNode, Profile, TreePayload } from "@/lib/types";
 import { Score } from "./Score";
 import { ConfirmButton, promptName } from "./PromptName";
@@ -412,8 +412,14 @@ const ESTRATEGIA_ROWS = [
 
 function TopicMinVolume({ qtdAssuntos }: { qtdAssuntos: number }) {
   const min = minVolumeEstimado(qtdAssuntos);
-  if (min === null) return null;
-  return <span className="topic-min-volume">min {min}</span>;
+  const porPdf = minQuestoesPorPdf(qtdAssuntos);
+  if (min === null || porPdf === null) return null;
+  return (
+    <span className="topic-min-stack">
+      <span className="topic-min-volume">min {min}</span>
+      <span className="topic-min-volume topic-min-pdf">{porPdf}/pdf</span>
+    </span>
+  );
 }
 
 function EstrategiaView() {
