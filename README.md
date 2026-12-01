@@ -19,7 +19,7 @@ Abra [http://localhost:3000](http://localhost:3000). Em desenvolvimento a identi
 
 ## Backup diário
 
-Todos os dias às **06:00 America/Sao_Paulo** o workflow GitHub Actions `Daily ScorePulse Backup` chama `POST /api/backup/run` com `BACKUP_SECRET` (somente leitura, snapshot completo) e grava JSON em `app_backups` + artifact (90 dias). Usuário logado só lista/baixa/restaura **os próprios dados**. Fallback: `/api/me` após 06:00 gera backup só desse viewer.
+Todos os dias às **06:00 America/Sao_Paulo** o workflow GitHub Actions `Daily ScorePulse Backup` chama `POST /api/backup/run` com `BACKUP_SECRET` (somente leitura, snapshot completo gravado em `app_backups`; a resposta HTTP traz só metadados) + artifact de meta (90 dias). Usuário logado só lista/baixa/restaura **os próprios dados**. Fallback: `/api/me` após 06:00 gera backup só desse viewer.
 
 Secrets necessários (nunca colar valores no chat):
 
