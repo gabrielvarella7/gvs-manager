@@ -503,7 +503,7 @@ export async function loadTree(
     histByAssunto.set(h.assunto_id, list);
   }
 
-  /** Janelas U20 (últimos ≤20 blocos) por assunto — para rollup ponderado. */
+  /** Janelas U20 (blocos inteiros até ≥20 questões) por assunto — rollup ponderado. */
   const u20WindowByAssunto = new Map<string, { acertos: number; quantidade: number }>();
 
   const assuntosByTopico = new Map<string, AssuntoNode[]>();
@@ -531,7 +531,7 @@ export async function loadTree(
     assuntosByTopico.set(a.topico_id, list);
   }
 
-  /** Janela U20 agregada por tópico (soma das janelas dos assuntos). */
+  /** Janela U20 agregada por tópico (soma das janelas por-questões de cada assunto). */
   const u20WindowByTopico = new Map<string, { acertos: number; quantidade: number }>();
 
   const topicosByMateria = new Map<string, TopicoNode[]>();
