@@ -4,6 +4,9 @@ export type BlocoScore = {
   quantidade: number;
 };
 
+/** Alvo de questões da janela U20 (blocos inteiros até atingir). */
+export const U20_QUESTOES = 20;
+
 /**
  * Razão ponderada: sum(acertos) / sum(quantidades) × 100.
  * Nunca média de percentuais. Null se lista vazia ou total 0.
@@ -21,24 +24,30 @@ export function razaoPonderada(blocos: BlocoScore[]): number | null {
 }
 
 /**
- * ACUMULADO U20 = razão ponderada dos últimos ≤20 blocos
- * (sum acertos / sum totais × 100), nunca média dos %.
+ * Janela U20 por questões: do mais recente ao mais antigo, inclui blocos
+ * inteiros até a soma dos totais atingir ≥ {@link U20_QUESTOES}.
+ * Inclui o bloco que estoura o alvo; nunca corta no meio. Dropa os mais antigos.
+ * `blocos` em ordem cronológica (mais antigo → mais recente).
+ */
+export function janelaU20(blocos: BlocoScore[]): BlocoScore {
+  let acertos = 0;
+  let quantidade = 0;
+  for (let i = blocos.length - 1; i >= 0; i--) {
+    const b = blocos[i]!;
+    acertos += b.acertos;
+    quantidade += b.quantidade;
+    if (quantidade >= U20_QUESTOES) break;
+  }
+  return { acertos, quantidade };
+}
+
+/**
+ * ACUMULADO U20 = razão ponderada da janela por questões
+ * (sum acertos / sum totais × 100 na janela), nunca média dos %.
  */
 export function acumuladoU20(blocos: BlocoScore[]): number | null {
   if (blocos.length === 0) return null;
-  return razaoPonderada(blocos.slice(-20));
-}
-
-/** Soma acertos/quantidades dos últimos ≤20 blocos (janela U20). */
-export function janelaU20(blocos: BlocoScore[]): BlocoScore {
-  const slice = blocos.slice(-20);
-  let acertos = 0;
-  let quantidade = 0;
-  for (const b of slice) {
-    acertos += b.acertos;
-    quantidade += b.quantidade;
-  }
-  return { acertos, quantidade };
+  return razaoPonderada([janelaU20(blocos)]);
 }
 
 /** Média aritmética simples; null se lista vazia. */
