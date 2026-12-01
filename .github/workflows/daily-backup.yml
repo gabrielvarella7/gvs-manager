@@ -33,9 +33,9 @@ jobs:
           echo "Backup response (row counts / meta):"
           python3 -c 'import json,sys; d=json.load(open("backup.json")); b=d.get("backup") or {}; print(json.dumps({"ok":d.get("ok"),"skipped":d.get("skipped"),"reason":d.get("reason"),"id":b.get("id"),"dayKey":b.get("dayKey"),"rowCounts":b.get("rowCounts"),"webhook":d.get("webhook")}, indent=2))'
 
-      - name: Upload backup artifact
+      - name: Upload backup metadata artifact
         uses: actions/upload-artifact@v4
         with:
-          name: gvs-scorepulse-backup-${{ github.run_id }}
+          name: gvs-scorepulse-backup-meta-${{ github.run_id }}
           path: backup.json
           retention-days: 90
