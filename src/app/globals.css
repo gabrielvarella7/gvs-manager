@@ -143,6 +143,51 @@ textarea {
   justify-self: end;
 }
 
+/* Compact expand/collapse chrome — mobile only (see @media below). */
+.topbar-compact {
+  display: none;
+}
+
+.topbar-cue {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 0.28rem 0.55rem;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.topbar-toggle:hover,
+.topbar-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.22);
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.topbar-chevron {
+  font-size: 0.95rem;
+  line-height: 1;
+  color: color-mix(in srgb, var(--grenat) 55%, #fff);
+}
+
 .profile-select {
   background: rgba(255, 255, 255, 0.92);
   color: var(--ink);
@@ -1060,6 +1105,48 @@ h2 {
   .topbar {
     grid-template-columns: 1fr;
     align-items: start;
+  }
+
+  .topbar-compact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    width: 100%;
+    order: 2;
+  }
+
+  .topbar .tabs {
+    order: 3;
+  }
+
+  .topbar .top-meta {
+    order: 4;
+  }
+
+  .topbar--collapsed {
+    padding: 0.45rem 0 0.5rem;
+    gap: 0.35rem 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .topbar--collapsed .brand-block {
+    padding-bottom: 0.1rem;
+  }
+
+  .topbar--collapsed .brand {
+    font-size: 1.2rem;
+  }
+
+  .topbar--collapsed .brand-sub {
+    font-size: 0.62rem;
+    margin-top: 0.12rem;
+  }
+
+  /* Default mobile: hide multi-row tabs + meta until expanded. */
+  .topbar--collapsed .tabs,
+  .topbar--collapsed .top-meta {
+    display: none;
   }
 
   .top-meta {

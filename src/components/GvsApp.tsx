@@ -121,6 +121,18 @@ type RunFn = (
   undo?: UndoSlot,
 ) => Promise<void>;
 
+const MOBILE_HEADER_KEY = "gvs-mobile-header-expanded";
+
+function navSectionCue(nav: NavTab, materias: MateriaNode[]): string {
+  if (nav.kind === "resumo") return "Resumo";
+  if (nav.kind === "estrategia") return "Estratégia";
+  if (nav.kind === "estrutura") return "Estrutura";
+  if (nav.kind === "perfis") return "Perfis";
+  const idx = materias.findIndex((m) => m.id === nav.materiaId);
+  if (idx < 0) return "Matéria";
+  return materiaLabel(idx + 1, materias[idx].nome);
+}
+
 export function GvsApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +142,8 @@ export function GvsApp() {
   const [viewer, setViewer] = useState<{ name: string; simulated: boolean } | null>(null);
   const [nav, setNav] = useState<NavTab>({ kind: "resumo" });
   const [undoSlot, setUndoSlot] = useState<UndoSlot | null>(null);
+  /** Mobile-only chrome; desktop CSS ignores this. Default collapsed. */
+  const [headerExpanded, setHeaderExpanded] = useState(false);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -177,6 +191,16 @@ export function GvsApp() {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(MOBILE_HEADER_KEY);
+      if (stored === "1") setHeaderExpanded(true);
+      else if (stored === "0") setHeaderExpanded(false);
+    } catch {
+      // localStorage may be unavailable; default stays collapsed.
+    }
+  }, []);
+
   // If the active matéria tab disappears (ex.: excluída), volta ao Resumo.
   useEffect(() => {
     if (nav.kind !== "materia" || !tree) return;
@@ -184,6 +208,18 @@ export function GvsApp() {
       setNav({ kind: "resumo" });
     }
   }, [nav, tree]);
+
+  function toggleMobileHeader() {
+    setHeaderExpanded((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(MOBILE_HEADER_KEY, next ? "1" : "0");
+      } catch {
+        // ignore quota / private mode
+      }
+      return next;
+    });
+  }
 
   async function run(action: () => Promise<void>, undo?: UndoSlot) {
     setError(null);
@@ -221,17 +257,40 @@ export function GvsApp() {
   const materias = tree?.materias ?? [];
   const materiaAtiva =
     nav.kind === "materia" ? (materias.find((m) => m.id === nav.materiaId) ?? null) : null;
+  const sectionCue = navSectionCue(nav, materias);
+  const topbarClass = headerExpanded
+    ? "topbar topbar--expanded"
+    : "topbar topbar--collapsed";
 
   return (
     <div className="shell">
-      <header className="topbar">
+      <header className={topbarClass}>
         <div className="brand-block">
           <div className="brand">
             GVS <span className="brand-pulse">ScorePulse</span>
           </div>
           <div className="brand-sub">concurso · U20 · revisão</div>
         </div>
-        <nav className="tabs" aria-label="Navegação">
+        <div className="topbar-compact">
+          <span className="topbar-cue" title={sectionCue}>
+            {sectionCue}
+          </span>
+          <button
+            type="button"
+            className="topbar-toggle"
+            aria-expanded={headerExpanded}
+            aria-controls="gvs-top-nav"
+            onClick={toggleMobileHeader}
+          >
+            <span className="topbar-toggle-label">
+              {headerExpanded ? "Recolher" : "Expandir"}
+            </span>
+            <span className="topbar-chevron" aria-hidden="true">
+              {headerExpanded ? "▴" : "▾"}
+            </span>
+          </button>
+        </div>
+        <nav id="gvs-top-nav" className="tabs" aria-label="Navegação">
           <button
             type="button"
             className={nav.kind === "resumo" ? "tab on" : "tab"}
