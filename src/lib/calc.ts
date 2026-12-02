@@ -96,3 +96,117 @@ export function scoreTone(value: number | null | undefined): "ok" | "low" | "emp
   if (value === null || value === undefined || Number.isNaN(value)) return "empty";
   return value >= 70 ? "ok" : "low";
 }
+
+/* ── Domínio da matéria (camada aparte da média U20) ───────────────────── */
+
+/**
+ * Fração da meta de exercícios exigida para elegibilidade de volume.
+ * - Assunto: lifetime ≥ fracao × (N/pdf) {@link minQuestoesPorPdf}
+ * - Tópico: lifetime ≥ fracao × meta:N {@link minVolumeEstimado}
+ * Default: 30%. Ajuste fácil aqui.
+ */
+export const DOMINIO_META_FRACAO = 0.3;
+
+/** Média U20 do tópico mínima para contar como dominado (%). */
+export const DOMINIO_MEDIA_MIN = 70;
+
+export type DominioTopicoInput = {
+  /** Soma lifetime das questões do tópico. */
+  total: number;
+  /** Média U20 ponderada atual do tópico (inalterada). */
+  media: number | null;
+  /** Qtd. de assuntos — define meta:N e N/pdf. */
+  qtdAssuntos: number;
+  /**
+   * Totais lifetime de cada assunto do tópico.
+   * Elegibilidade exige que **todos** atinjam ≥ {@link DOMINIO_META_FRACAO} × N/pdf.
+   */
+  totaisAssuntos: number[];
+};
+
+export type DominioMateria = {
+  /** (dominados / N) × 100; 0 se não há tópicos. */
+  percentual: number;
+  dominados: number;
+  totalTopicos: number;
+};
+
+/**
+ * Assunto elegível em volume: total ≥ {@link DOMINIO_META_FRACAO} × N/pdf.
+ * Sem assuntos no tópico (`minQuestoesPorPdf` null) → não elegível.
+ */
+export function assuntoElegivelMeta(
+  total: number,
+  qtdAssuntos: number,
+  fracao: number = DOMINIO_META_FRACAO,
+): boolean {
+  const metaPdf = minQuestoesPorPdf(qtdAssuntos);
+  if (metaPdf === null) return false;
+  return total >= metaPdf * fracao;
+}
+
+/**
+ * Tópico elegível em volume: total ≥ {@link DOMINIO_META_FRACAO} × meta:N.
+ * Sem assuntos (meta null) → não elegível.
+ */
+export function topicoElegivelMeta(
+  total: number,
+  qtdAssuntos: number,
+  fracao: number = DOMINIO_META_FRACAO,
+): boolean {
+  const meta = minVolumeEstimado(qtdAssuntos);
+  if (meta === null) return false;
+  return total >= meta * fracao;
+}
+
+/**
+ * Volume elegível do tópico: regra do tópico E de cada assunto
+ * (≥ {@link DOMINIO_META_FRACAO} da respectiva meta).
+ */
+export function topicoElegivelVolume(input: {
+  total: number;
+  qtdAssuntos: number;
+  totaisAssuntos: number[];
+}): boolean {
+  if (!topicoElegivelMeta(input.total, input.qtdAssuntos)) return false;
+  if (input.totaisAssuntos.length === 0) return false;
+  const n = input.qtdAssuntos;
+  return input.totaisAssuntos.every((t) => assuntoElegivelMeta(t, n));
+}
+
+/** Tópico dominado: elegível em volume (assunto+tópico) E média U20 ≥ limiar. */
+export function topicoDominado(input: DominioTopicoInput): boolean {
+  if (input.media === null || Number.isNaN(input.media)) return false;
+  if (input.media < DOMINIO_MEDIA_MIN) return false;
+  return topicoElegivelVolume({
+    total: input.total,
+    qtdAssuntos: input.qtdAssuntos,
+    totaisAssuntos: input.totaisAssuntos,
+  });
+}
+
+/**
+ * Domínio da matéria: cada tópico dominado vale 100/N %.
+ * Tópicos inelegíveis ou com média &lt; 70% não somam.
+ */
+export function dominioMateria(topicos: DominioTopicoInput[]): DominioMateria {
+  const totalTopicos = topicos.length;
+  if (totalTopicos === 0) {
+    return { percentual: 0, dominados: 0, totalTopicos: 0 };
+  }
+  const dominados = topicos.filter(topicoDominado).length;
+  return {
+    percentual: (dominados / totalTopicos) * 100,
+    dominados,
+    totalTopicos,
+  };
+}
+
+/** Linha curta PT-BR: "Domínio 30% (3/10)". Null se não há tópicos. */
+export function formatDominio(d: DominioMateria | null | undefined): string | null {
+  if (!d || d.totalTopicos <= 0) return null;
+  const pct = Number.isInteger(d.percentual)
+    ? String(d.percentual)
+    : d.percentual.toFixed(1).replace(".", ",");
+  return `Domínio ${pct}% (${d.dominados}/${d.totalTopicos})`;
+}
