@@ -1,7 +1,7 @@
 /**
  * Parse de “Colar lista”: uma linha não vazia = um item.
  * Remove prefixo visual `N- ` / `N – ` se o usuário colar texto já numerado.
- * Também limpa OCR de prints LMS (professor, chrome da UI).
+ * Também limpa OCR de prints LMS (professor, chrome da UI) e verifica títulos.
  */
 
 const LEADING_ORDER = /^\d+\s*[-–—.]\s*/;
@@ -31,6 +31,21 @@ const NOISE_ONLY = /^[\W_]+$/;
 const LEADING_OCR_BULLET =
   /^([A-Za-z0-9]|[®©•●◦▪▫■□◆◇★☆►▸➤\-–—])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÀÈÌÒÙ0-9])/;
 
+/** Confiança abaixo disso → destacar na revisão (0–100). */
+export const OCR_LOW_CONFIDENCE = 72;
+
+export type OcrTitleLine = {
+  /** Título após strip de chrome, antes da verificação. */
+  raw: string;
+  /** Título após normalizar NR + acentos confiáveis. */
+  verified: string;
+  /** Confiança da linha OCR (0–100), se disponível. */
+  confidence: number | null;
+  lowConfidence: boolean;
+  /** true se a verificação alterou o texto. */
+  changed: boolean;
+};
+
 function normalizeOcrLine(rawLine: string): string {
   let line = rawLine.replace(/\s+/g, " ").trim();
   // Repete: OCR às vezes empilha glifos (“O ® NR-10”).
@@ -52,20 +67,141 @@ function isDiscardableLmsLine(line: string): boolean {
   if (/^\d{1,3}\s*%$/.test(line)) return true;
   // Duração / tempo típico de aula
   if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(line)) return true;
+  // “Prof. Nome” colado no fim do título
+  if (/\bprof\.?\s+[A-Za-zÀ-ÿ]/i.test(line) && /^prof/i.test(line.trim())) {
+    return true;
+  }
   return false;
+}
+
+/** Remove “Prof. …” grudado no fim de um título OCR. */
+function stripTrailingProfessor(line: string): string {
+  return line
+    .replace(
+      /\s+[–—-]?\s*(?:prof\.?a?\.?|professor(?:a)?|profa\.?)\s+.+$/i,
+      "",
+    )
+    .trim();
+}
+
+/**
+ * Corrige códigos NR mal lidos pelo OCR → `NR NN` (espaço + 2 dígitos).
+ * Ex.: NRO5 / NROS / NR OS / NR-05 / NR05 → NR 05
+ */
+export function normalizeNrCode(text: string): string {
+  return text.replace(
+    /\bN\s*R[\s\-–—._]*([O0S5\d]{1,3})(?=\b|[^\w]|$)/gi,
+    (full, digitsRaw: string) => {
+      const mapped = digitsRaw
+        .toUpperCase()
+        .replace(/O/g, "0")
+        .replace(/S/g, "5")
+        .replace(/\D/g, "");
+      if (!mapped) return full;
+      // Limita a 2 dígitos típicos de NR (01–99); se 3, pega os 2 últimos.
+      const num = mapped.length > 2 ? mapped.slice(-2) : mapped.padStart(2, "0");
+      return `NR ${num}`;
+    },
+  );
+}
+
+/**
+ * Acentos / grafias confiáveis em títulos de NR / CIPA (só quando o match é claro).
+ * Não inventa palavras fora deste dicionário.
+ */
+const ACCENT_FIXES: Array<[RegExp, string]> = [
+  [/\bcomissio\b/gi, "Comissão"],
+  [/\bcomissao\b/gi, "Comissão"],
+  [/\bcomissoes\b/gi, "Comissões"],
+  [/\bseguranca\b/gi, "Segurança"],
+  [/\binstalacoes\b/gi, "Instalações"],
+  [/\bservicos\b/gi, "Serviços"],
+  [/\bmaquinas\b/gi, "Máquinas"],
+  [/\bequipamentos\b/gi, "Equipamentos"],
+  [/\beletricidade\b/gi, "Eletricidade"],
+  [/\bcomiss[aã]o\s+interna\b/gi, "Comissão Interna"],
+  [/\bpreven[cç][aã]o\b/gi, "Prevenção"],
+  [/\bacidentes\b/gi, "Acidentes"],
+];
+
+export function restoreConfidentAccents(text: string): string {
+  let out = text;
+  for (const [re, replacement] of ACCENT_FIXES) {
+    out = out.replace(re, (match) => {
+      // Preserva caixa se o original era tudo minúsculo / tudo maiúsculo.
+      if (match === match.toUpperCase() && match.length > 1) {
+        return replacement.toUpperCase();
+      }
+      if (match === match.toLowerCase()) {
+        return replacement.toLowerCase();
+      }
+      return replacement;
+    });
+  }
+  return out;
+}
+
+/** Camada de verificação pós-OCR: NR + acentos + strip Prof. residual. */
+export function verifyOcrTitle(
+  rawTitle: string,
+  confidence: number | null = null,
+): OcrTitleLine {
+  const raw = stripTrailingProfessor(rawTitle.replace(/\s+/g, " ").trim());
+  let verified = normalizeNrCode(raw);
+  verified = restoreConfidentAccents(verified);
+  // Normaliza hífens OCR ruidosos ao redor de NR (já tratado) e espaços.
+  verified = verified.replace(/\s+/g, " ").trim();
+  const lowConfidence =
+    confidence != null && Number.isFinite(confidence)
+      ? confidence < OCR_LOW_CONFIDENCE
+      : false;
+  return {
+    raw,
+    verified,
+    confidence: confidence != null && Number.isFinite(confidence) ? confidence : null,
+    lowConfidence,
+    changed: raw !== verified,
+  };
+}
+
+export function verifyOcrTitles(
+  titles: Array<{ text: string; confidence?: number | null }>,
+): OcrTitleLine[] {
+  return titles.map((t) => verifyOcrTitle(t.text, t.confidence ?? null));
 }
 
 /**
  * Extrai nomes de assuntos a partir de texto OCR de print LMS.
- * Mantém títulos (ex.: NR-10…); remove Prof., índices soltos e chrome.
+ * Mantém títulos (ex.: NR 05…); remove Prof., índices soltos e chrome.
+ * Aplica verificação (NR + acentos) antes de devolver.
  * Resultado: uma linha por assunto, sem prefixo visual N- (UI numera depois).
  */
 export function extractAssuntosFromOcr(raw: string): string[] {
-  const kept: string[] = [];
-  for (const rawLine of raw.split(/\r?\n/)) {
-    const line = normalizeOcrLine(rawLine);
+  return extractAssuntosFromOcrDetailed(raw).map((l) => l.verified);
+}
+
+/**
+ * Como extractAssuntosFromOcr, mas com metadados de verificação / confiança.
+ * `lineConfidences` alinha por índice às linhas brutas do OCR (mesmo split \n).
+ */
+export function extractAssuntosFromOcrDetailed(
+  raw: string,
+  lineConfidences?: Array<number | null | undefined>,
+): OcrTitleLine[] {
+  const kept: OcrTitleLine[] = [];
+  const rawLines = raw.split(/\r?\n/);
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = normalizeOcrLine(rawLines[i] ?? "");
     if (isDiscardableLmsLine(line)) continue;
-    kept.push(line);
+    const withoutOrder = line.replace(LEADING_ORDER, "").trim();
+    if (!withoutOrder) continue;
+    const conf = lineConfidences?.[i];
+    kept.push(
+      verifyOcrTitle(
+        withoutOrder,
+        conf === undefined ? null : conf,
+      ),
+    );
   }
-  return parseAssuntoLines(kept.join("\n"));
+  return kept;
 }
