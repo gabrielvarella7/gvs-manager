@@ -2,17 +2,38 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   acumuladoU20,
+  assuntoElegivelMeta,
   DOMINIO_MEDIA_MIN,
-  DOMINIO_VOLUME_FRACAO,
+  DOMINIO_META_FRACAO,
   dominioMateria,
   formatDominio,
   formatPct,
   janelaU20,
+  minQuestoesPorPdf,
   minVolumeEstimado,
   razaoPonderada,
   topicoDominado,
+  topicoElegivelMeta,
   topicoElegivelVolume,
 } from "./calc.ts";
+
+/** 3 assuntos → meta:N 30 (limiar 9) · N/pdf 10 (limiar 3). */
+function topicoInput(
+  partial: Partial<{
+    total: number;
+    media: number | null;
+    qtdAssuntos: number;
+    totaisAssuntos: number[];
+  }> & { media: number | null; total: number },
+) {
+  const qtdAssuntos = partial.qtdAssuntos ?? 3;
+  const totaisAssuntos =
+    partial.totaisAssuntos ??
+    Array.from({ length: qtdAssuntos }, () =>
+      Math.ceil(partial.total / qtdAssuntos),
+    );
+  return { qtdAssuntos, totaisAssuntos, ...partial, total: partial.total, media: partial.media };
+}
 
 /** Blocos do exemplo Gabriel — Assunto X (7s), mais antigo → mais recente. */
 const blocosX = [
@@ -107,48 +128,73 @@ describe("razaoPonderada / acumuladoU20", () => {
 });
 
 describe("domínio matéria", () => {
-  it("constantes padrão: 50% da meta e média ≥70", () => {
-    assert.equal(DOMINIO_VOLUME_FRACAO, 0.5);
+  it("constantes padrão: 30% da meta e média ≥70", () => {
+    assert.equal(DOMINIO_META_FRACAO, 0.3);
     assert.equal(DOMINIO_MEDIA_MIN, 70);
   });
 
-  it("elegibilidade volume: ≥50% de meta:N (1–6 assuntos → meta 30 → limiar 15)", () => {
+  it("assunto elegível: ≥30% de N/pdf (3 assuntos → 10/pdf → limiar 3)", () => {
+    assert.equal(minQuestoesPorPdf(3), 10);
+    assert.equal(assuntoElegivelMeta(2, 3), false);
+    assert.equal(assuntoElegivelMeta(3, 3), true);
+  });
+
+  it("tópico elegível: ≥30% de meta:N (1–6 assuntos → meta 30 → limiar 9)", () => {
     assert.equal(minVolumeEstimado(3), 30);
-    assert.equal(topicoElegivelVolume(14, 3), false);
-    assert.equal(topicoElegivelVolume(15, 3), true);
-    assert.equal(topicoElegivelVolume(30, 3), true);
+    assert.equal(topicoElegivelMeta(8, 3), false);
+    assert.equal(topicoElegivelMeta(9, 3), true);
+    assert.equal(topicoElegivelMeta(30, 3), true);
   });
 
-  it("sem assuntos → não elegível", () => {
-    assert.equal(topicoElegivelVolume(100, 0), false);
-  });
-
-  it("dominado exige volume + média ≥70", () => {
-    // meta 30, limiar 15; média 70 ok
+  it("volume tópico exige meta do tópico E de cada assunto", () => {
     assert.equal(
-      topicoDominado({ total: 15, media: 70, qtdAssuntos: 3 }),
+      topicoElegivelVolume({
+        total: 9,
+        qtdAssuntos: 3,
+        totaisAssuntos: [3, 3, 3],
+      }),
       true,
     );
+    // total ok, um assunto abaixo do limiar /pdf
     assert.equal(
-      topicoDominado({ total: 15, media: 69.9, qtdAssuntos: 3 }),
+      topicoElegivelVolume({
+        total: 20,
+        qtdAssuntos: 3,
+        totaisAssuntos: [18, 2, 0],
+      }),
       false,
     );
     assert.equal(
-      topicoDominado({ total: 14, media: 90, qtdAssuntos: 3 }),
+      topicoElegivelVolume({ total: 100, qtdAssuntos: 0, totaisAssuntos: [] }),
       false,
     );
+  });
+
+  it("dominado exige elegibilidade (assunto+tópico) + média ≥70", () => {
+    assert.equal(topicoDominado(topicoInput({ total: 9, media: 70 })), true);
+    assert.equal(topicoDominado(topicoInput({ total: 9, media: 69.9 })), false);
+    assert.equal(topicoDominado(topicoInput({ total: 8, media: 90 })), false);
+    assert.equal(topicoDominado(topicoInput({ total: 9, media: null })), false);
+    // assuntos desbalanceados: um abaixo de 30% do /pdf
     assert.equal(
-      topicoDominado({ total: 15, media: null, qtdAssuntos: 3 }),
+      topicoDominado(
+        topicoInput({
+          total: 20,
+          media: 90,
+          totaisAssuntos: [18, 2, 0],
+        }),
+      ),
       false,
     );
   });
 
   it("3 de 10 tópicos dominados → 30%", () => {
-    const topicos = Array.from({ length: 10 }, (_, i) => ({
-      total: i < 3 ? 20 : 5,
-      media: i < 3 ? 80 : 60,
-      qtdAssuntos: 3,
-    }));
+    const topicos = Array.from({ length: 10 }, (_, i) =>
+      topicoInput({
+        total: i < 3 ? 20 : 5,
+        media: i < 3 ? 80 : 60,
+      }),
+    );
     const d = dominioMateria(topicos);
     assert.deepEqual(d, { percentual: 30, dominados: 3, totalTopicos: 10 });
     assert.equal(formatDominio(d), "Domínio 30% (3/10)");
@@ -156,9 +202,9 @@ describe("domínio matéria", () => {
 
   it("média alta sem volume não conta; volume sem média ≥70 não conta", () => {
     const d = dominioMateria([
-      { total: 5, media: 95, qtdAssuntos: 3 }, // inelegível volume
-      { total: 20, media: 65, qtdAssuntos: 3 }, // média baixa
-      { total: 20, media: 75, qtdAssuntos: 3 }, // ok → 1/3
+      topicoInput({ total: 5, media: 95 }), // inelegível volume
+      topicoInput({ total: 20, media: 65 }), // média baixa
+      topicoInput({ total: 20, media: 75 }), // ok → 1/3
     ]);
     assert.equal(d.dominados, 1);
     assert.equal(d.totalTopicos, 3);

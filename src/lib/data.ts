@@ -577,10 +577,12 @@ export async function loadTree(
       topicWindow.quantidade > 0 ? [topicWindow] : [],
     );
     const total = as.reduce((sum, x) => sum + x.total, 0);
+    const totaisAssuntos = as.map((x) => x.total);
     const dominado = topicoDominado({
       total,
       media,
       qtdAssuntos: as.length,
+      totaisAssuntos,
     });
     const node: TopicoNode = {
       id: t.id,
@@ -610,6 +612,7 @@ export async function loadTree(
         total: t.total,
         media: t.media,
         qtdAssuntos: t.assuntos.length,
+        totaisAssuntos: t.assuntos.map((a) => a.total),
       })),
     );
     return {
