@@ -3,22 +3,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
 import {
-  extractAssuntosFromOcr,
+  extractAssuntosFromOcrDetailed,
   parseAssuntoLines,
+  type OcrTitleLine,
 } from "@/lib/colar-lista";
 import { formatAbs, minQuestoesPorPdf, minVolumeEstimado } from "@/lib/calc";
 import type { AssuntoNode, MateriaNode, Profile, TreePayload } from "@/lib/types";
 import { Score } from "./Score";
 import { ConfirmButton, promptName } from "./PromptName";
 
-async function ocrImageToAssuntoText(file: File | Blob): Promise<string> {
+async function ocrImageToVerifiedLines(
+  file: File | Blob,
+): Promise<OcrTitleLine[]> {
   const { createWorker } = await import("tesseract.js");
   const worker = await createWorker("por+eng");
   try {
-    const {
-      data: { text },
-    } = await worker.recognize(file);
-    return extractAssuntosFromOcr(text).join("\n");
+    const { data } = await worker.recognize(file);
+    // Usa lines[] (não data.text) para alinhar confiança por linha.
+    const rawText = data.lines.map((l) => l.text).join("\n");
+    const confidences = data.lines.map((l) => l.confidence);
+    return extractAssuntosFromOcrDetailed(rawText, confidences);
   } finally {
     await worker.terminate();
   }
@@ -134,28 +138,55 @@ function ColarListaAssuntos({
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [ocrHint, setOcrHint] = useState<string | null>(null);
+  const [ocrReview, setOcrReview] = useState<OcrTitleLine[] | null>(null);
+  const [lastPrint, setLastPrint] = useState<Blob | null>(null);
   const preview = parseAssuntoLines(text);
   const printInputId = `colar-lista-print-${topicoId}`;
+  const reviewHasLow = ocrReview?.some((l) => l.lowConfidence) ?? false;
+  const reviewChanged = ocrReview?.some((l) => l.changed) ?? false;
+
+  function clearOcrState() {
+    setOcrHint(null);
+    setOcrError(null);
+    setOcrReview(null);
+  }
 
   async function applyPrint(file: File | Blob | null | undefined) {
     if (!file) return;
     setOcrError(null);
     setOcrHint(null);
     setOcrBusy(true);
+    setLastPrint(file);
     try {
-      const extracted = await ocrImageToAssuntoText(file);
-      if (!extracted.trim()) {
+      const lines = await ocrImageToVerifiedLines(file);
+      if (lines.length === 0) {
+        setOcrReview(null);
         setOcrError(
           "Não encontrei títulos no print. Ajuste a imagem ou cole o texto manualmente.",
         );
         return;
       }
-      setText(extracted);
-      setOcrHint(
-        "Texto extraído do print — revise as linhas e clique em Criar assuntos.",
-      );
+      setOcrReview(lines);
+      setText(lines.map((l) => l.verified).join("\n"));
+      const nLow = lines.filter((l) => l.lowConfidence).length;
+      const nFix = lines.filter((l) => l.changed).length;
+      const parts = [
+        "Revise antes de criar — nada é gravado até você confirmar.",
+      ];
+      if (nFix > 0) {
+        parts.push(
+          `${nFix} linha${nFix === 1 ? "" : "s"} normalizada${nFix === 1 ? "" : "s"} (NR / acentos).`,
+        );
+      }
+      if (nLow > 0) {
+        parts.push(
+          `${nLow} com baixa confiança (destacada${nLow === 1 ? "" : "s"}).`,
+        );
+      }
+      setOcrHint(parts.join(" "));
     } catch (err) {
       console.error(err);
+      setOcrReview(null);
       setOcrError(
         "Falha ao ler o print (OCR). Tente outra imagem ou cole a lista em texto.",
       );
@@ -186,8 +217,11 @@ function ColarListaAssuntos({
           id={`colar-lista-assunto-${topicoId}`}
           rows={8}
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={"NR-10\nNR-12\nNR-35"}
+          onChange={(e) => {
+            setText(e.target.value);
+            // Edição manual: sai do modo “só OCR”; mantém revisão se ainda houver.
+          }}
+          placeholder={"NR 05 – Comissão – CIPA\nNR 10\nNR 12"}
           disabled={ocrBusy}
         />
       </label>
@@ -195,8 +229,9 @@ function ColarListaAssuntos({
       <div className="colar-lista-print">
         <span className="colar-lista-print-label">Do print</span>
         <p className="muted dense">
-          Anexe ou cole (Ctrl+V) um print da lista do LMS. Mantém títulos NR /
-          numerados; remove linhas de professor e chrome da UI.
+          Anexe ou cole (Ctrl+V) um print da lista do LMS. Normaliza códigos NR
+          (ex. NRO5→NR 05), acentos confiáveis e remove Prof. / chrome. Sempre
+          revise antes de criar.
         </p>
         <div className="row-actions">
           <label htmlFor={printInputId} className="btn ghost file-btn">
@@ -214,9 +249,71 @@ function ColarListaAssuntos({
               }}
             />
           </label>
+          {lastPrint ? (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={ocrBusy}
+              onClick={() => void applyPrint(lastPrint)}
+            >
+              Re-OCR
+            </button>
+          ) : null}
         </div>
         {ocrHint ? <p className="muted dense">{ocrHint}</p> : null}
         {ocrError ? <p className="form-error dense">{ocrError}</p> : null}
+
+        {ocrReview && ocrReview.length > 0 ? (
+          <div className="ocr-review" aria-live="polite">
+            <div className="ocr-review-banner">
+              Revise antes de criar
+              {reviewChanged ? " · títulos verificados" : null}
+              {reviewHasLow ? " · confira linhas em destaque" : null}
+            </div>
+            <div className="ocr-review-grid" role="table" aria-label="Revisão OCR">
+              <div className="ocr-review-head" role="row">
+                <span role="columnheader">OCR bruto</span>
+                <span role="columnheader">Verificado (editável acima)</span>
+              </div>
+              {ocrReview.map((line, i) => (
+                <div
+                  key={`${i}-${line.raw}`}
+                  className={
+                    line.lowConfidence
+                      ? "ocr-review-row ocr-review-row-low"
+                      : "ocr-review-row"
+                  }
+                  role="row"
+                >
+                  <span className="ocr-review-raw" role="cell">
+                    {line.raw}
+                    {line.confidence != null ? (
+                      <span className="ocr-review-conf">
+                        {" "}
+                        ({Math.round(line.confidence)}%)
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="ocr-review-verified" role="cell">
+                    {line.verified}
+                    {line.changed ? (
+                      <span className="ocr-review-badge">corrigido</span>
+                    ) : null}
+                    {line.lowConfidence ? (
+                      <span className="ocr-review-badge ocr-review-badge-low">
+                        baixa confiança
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="muted dense">
+              Edite a lista acima se precisar; só cria ao clicar em{" "}
+              <strong>Criar assuntos</strong>.
+            </p>
+          </div>
+        ) : null}
       </div>
 
       <p className="muted dense">
@@ -237,8 +334,8 @@ function ColarListaAssuntos({
               if (nomes.length === 0) return;
               await api.addAssuntosBulk(topicoId, nomes);
               setText("");
-              setOcrHint(null);
-              setOcrError(null);
+              clearOcrState();
+              setLastPrint(null);
               onDone?.();
             })
           }
@@ -251,8 +348,8 @@ function ColarListaAssuntos({
           disabled={ocrBusy}
           onClick={() => {
             setText("");
-            setOcrHint(null);
-            setOcrError(null);
+            clearOcrState();
+            setLastPrint(null);
             onDone?.();
           }}
         >

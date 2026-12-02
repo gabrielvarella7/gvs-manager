@@ -1041,6 +1041,108 @@ h2 {
   margin: 0;
 }
 
+.ocr-review {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  padding: 0.55rem 0.6rem;
+  background: color-mix(in srgb, var(--min-volume) 8%, #fff);
+  border: 1px solid color-mix(in srgb, var(--min-volume) 28%, var(--line-soft));
+  border-radius: var(--radius);
+}
+
+.ocr-review-banner {
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--total-met);
+}
+
+.ocr-review-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.ocr-review-head,
+.ocr-review-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  align-items: start;
+}
+
+.ocr-review-head {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.ocr-review-row {
+  padding: 0.35rem 0.4rem;
+  background: #fff;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.ocr-review-row-low {
+  border-color: color-mix(in srgb, var(--grenat) 45%, var(--line-soft));
+  background: color-mix(in srgb, var(--grenat) 7%, #fff);
+}
+
+.ocr-review-raw {
+  color: var(--ink-muted);
+  word-break: break-word;
+}
+
+.ocr-review-verified {
+  color: var(--ink);
+  font-weight: 550;
+  word-break: break-word;
+}
+
+.ocr-review-conf {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.ocr-review-badge {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.3rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--total-met);
+  background: color-mix(in srgb, var(--min-volume) 18%, #fff);
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.ocr-review-badge-low {
+  color: var(--grenat);
+  background: color-mix(in srgb, var(--grenat) 12%, #fff);
+}
+
+@media (max-width: 640px) {
+  .ocr-review-head,
+  .ocr-review-row {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+
+  .ocr-review-head span:first-child {
+    display: none;
+  }
+}
+
 .import-box {
   margin-top: 1.25rem;
   padding-top: 1rem;
