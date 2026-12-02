@@ -2,11 +2,27 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
-import { parseAssuntoLines } from "@/lib/colar-lista";
+import {
+  extractAssuntosFromOcr,
+  parseAssuntoLines,
+} from "@/lib/colar-lista";
 import { formatAbs, minQuestoesPorPdf, minVolumeEstimado } from "@/lib/calc";
 import type { AssuntoNode, MateriaNode, Profile, TreePayload } from "@/lib/types";
 import { Score } from "./Score";
 import { ConfirmButton, promptName } from "./PromptName";
+
+async function ocrImageToAssuntoText(file: File | Blob): Promise<string> {
+  const { createWorker } = await import("tesseract.js");
+  const worker = await createWorker("por+eng");
+  try {
+    const {
+      data: { text },
+    } = await worker.recognize(file);
+    return extractAssuntosFromOcr(text).join("\n");
+  } finally {
+    await worker.terminate();
+  }
+}
 
 const ASSUNTOS_PAGE = 10;
 
@@ -115,10 +131,55 @@ function ColarListaAssuntos({
   onDone?: () => void;
 }) {
   const [text, setText] = useState("");
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrError, setOcrError] = useState<string | null>(null);
+  const [ocrHint, setOcrHint] = useState<string | null>(null);
   const preview = parseAssuntoLines(text);
+  const printInputId = `colar-lista-print-${topicoId}`;
+
+  async function applyPrint(file: File | Blob | null | undefined) {
+    if (!file) return;
+    setOcrError(null);
+    setOcrHint(null);
+    setOcrBusy(true);
+    try {
+      const extracted = await ocrImageToAssuntoText(file);
+      if (!extracted.trim()) {
+        setOcrError(
+          "Não encontrei títulos no print. Ajuste a imagem ou cole o texto manualmente.",
+        );
+        return;
+      }
+      setText(extracted);
+      setOcrHint(
+        "Texto extraído do print — revise as linhas e clique em Criar assuntos.",
+      );
+    } catch (err) {
+      console.error(err);
+      setOcrError(
+        "Falha ao ler o print (OCR). Tente outra imagem ou cole a lista em texto.",
+      );
+    } finally {
+      setOcrBusy(false);
+    }
+  }
 
   return (
-    <div className="colar-lista-panel">
+    <div
+      className="colar-lista-panel"
+      onPaste={(e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith("image/")) {
+            e.preventDefault();
+            const blob = item.getAsFile();
+            void applyPrint(blob);
+            return;
+          }
+        }
+      }}
+    >
       <label htmlFor={`colar-lista-assunto-${topicoId}`}>
         Cole a lista (um assunto por linha)
         <textarea
@@ -127,24 +188,57 @@ function ColarListaAssuntos({
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={"NR-10\nNR-12\nNR-35"}
+          disabled={ocrBusy}
         />
       </label>
+
+      <div className="colar-lista-print">
+        <span className="colar-lista-print-label">Do print</span>
+        <p className="muted dense">
+          Anexe ou cole (Ctrl+V) um print da lista do LMS. Mantém títulos NR /
+          numerados; remove linhas de professor e chrome da UI.
+        </p>
+        <div className="row-actions">
+          <label htmlFor={printInputId} className="btn ghost file-btn">
+            {ocrBusy ? "Lendo print…" : "Anexar print"}
+            <input
+              id={printInputId}
+              type="file"
+              accept="image/*"
+              hidden
+              disabled={ocrBusy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                void applyPrint(file);
+              }}
+            />
+          </label>
+        </div>
+        {ocrHint ? <p className="muted dense">{ocrHint}</p> : null}
+        {ocrError ? <p className="form-error dense">{ocrError}</p> : null}
+      </div>
+
       <p className="muted dense">
-        {preview.length === 0
-          ? "Nenhuma linha válida ainda."
-          : `${preview.length} assunto${preview.length === 1 ? "" : "s"} serão criados na ordem (números N- na colagem são removidos).`}
+        {ocrBusy
+          ? "OCR em andamento…"
+          : preview.length === 0
+            ? "Nenhuma linha válida ainda."
+            : `${preview.length} assunto${preview.length === 1 ? "" : "s"} serão criados na ordem (números N- na colagem são removidos).`}
       </p>
       <div className="row-actions">
         <button
           type="button"
           className="btn primary"
-          disabled={preview.length === 0}
+          disabled={preview.length === 0 || ocrBusy}
           onClick={() =>
             run(async () => {
               const nomes = parseAssuntoLines(text);
               if (nomes.length === 0) return;
               await api.addAssuntosBulk(topicoId, nomes);
               setText("");
+              setOcrHint(null);
+              setOcrError(null);
               onDone?.();
             })
           }
@@ -154,8 +248,11 @@ function ColarListaAssuntos({
         <button
           type="button"
           className="btn ghost"
+          disabled={ocrBusy}
           onClick={() => {
             setText("");
+            setOcrHint(null);
+            setOcrError(null);
             onDone?.();
           }}
         >
@@ -727,16 +824,23 @@ function MateriaTabView({
     setColarAssuntoTopicoId(null);
   }, [materia.id]);
 
-  function expand(topicoId: string) {
+  function expand(topicoId: string, opts?: { openColar?: boolean }) {
     setExpandedId(topicoId);
     setVisibleCount(ASSUNTOS_PAGE);
-    setColarAssuntoTopicoId(null);
+    setColarAssuntoTopicoId(opts?.openColar ? topicoId : null);
   }
 
   function collapse() {
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
     setColarAssuntoTopicoId(null);
+  }
+
+  /** Abre o painel Colar lista no card do tópico (expande se estiver fechado). */
+  function toggleColarAssuntos(topicoId: string) {
+    setExpandedId(topicoId);
+    setVisibleCount(ASSUNTOS_PAGE);
+    setColarAssuntoTopicoId((cur) => (cur === topicoId ? null : topicoId));
   }
 
   return (
@@ -858,6 +962,15 @@ function MateriaTabView({
                         run(async () => api.deleteTopico(t.id).then(() => undefined))
                       }
                     />
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-expanded={colarAssuntoTopicoId === t.id}
+                      title="Colar lista de assuntos neste tópico"
+                      onClick={() => toggleColarAssuntos(t.id)}
+                    >
+                      Colar lista
+                    </button>
                     {open ? (
                       <button type="button" className="btn" onClick={collapse}>
                         recolher
@@ -894,11 +1007,7 @@ function MateriaTabView({
                         type="button"
                         className="btn"
                         aria-expanded={colarAssuntoTopicoId === t.id}
-                        onClick={() =>
-                          setColarAssuntoTopicoId((cur) =>
-                            cur === t.id ? null : t.id,
-                          )
-                        }
+                        onClick={() => toggleColarAssuntos(t.id)}
                       >
                         Colar lista
                       </button>
@@ -961,11 +1070,7 @@ function MateriaTabView({
                             type="button"
                             className="btn"
                             aria-expanded={colarAssuntoTopicoId === t.id}
-                            onClick={() =>
-                              setColarAssuntoTopicoId((cur) =>
-                                cur === t.id ? null : t.id,
-                              )
-                            }
+                            onClick={() => toggleColarAssuntos(t.id)}
                           >
                             Colar lista
                           </button>

@@ -1011,6 +1011,36 @@ h2 {
   border-color: color-mix(in srgb, var(--ink) 28%, transparent);
 }
 
+.colar-lista-print {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--line-soft);
+}
+
+.colar-lista-print-label {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.colar-lista-panel .file-btn {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.colar-lista-panel .form-error {
+  color: var(--grenat, #7a1f3d);
+  margin: 0;
+}
+
+.colar-lista-panel .dense {
+  margin: 0;
+}
+
 .import-box {
   margin-top: 1.25rem;
   padding-top: 1rem;
