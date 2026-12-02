@@ -301,15 +301,21 @@ export async function addAssuntoAfter(
   );
   if (!cur[0]) throw new AuthzError("Assunto não encontrado", 404);
   const { topico_id: topicoId, sort_order: sortOrder } = cur[0];
-  await sql(
-    `update assuntos set sort_order = sort_order + 1
-     where topico_id = $1 and sort_order > $2`,
-    [topicoId, sortOrder],
-  );
+  // CTE atômica: desloca os seguintes e insere o novo no mesmo statement.
   const rows = await sql<{ id: string; nome: string }>(
-    `insert into assuntos (topico_id, nome, sort_order) values ($1, $2, $3)
-     returning id, nome`,
-    [topicoId, trimmed, sortOrder + 1],
+    `with shifted as (
+       update assuntos
+       set sort_order = sort_order + 1
+       where topico_id = $1 and sort_order > $2
+       returning id
+     ),
+     inserted as (
+       insert into assuntos (topico_id, nome, sort_order)
+       values ($1, $3, $2 + 1)
+       returning id, nome
+     )
+     select id, nome from inserted`,
+    [topicoId, sortOrder, trimmed],
   );
   await touchProfile(ok.profile_id);
   return rows[0];
