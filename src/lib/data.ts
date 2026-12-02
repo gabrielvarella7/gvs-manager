@@ -268,21 +268,37 @@ export async function addAssunto(
   topicoId: string,
   nome: string,
 ): Promise<{ id: string; nome: string }> {
+  const created = await addAssuntosBulk(owner, topicoId, [nome]);
+  return created[0];
+}
+
+/** Cria vários assuntos na ordem dada; nomes já limpos (trim, sem vazios). */
+export async function addAssuntosBulk(
+  owner: Owner,
+  topicoId: string,
+  nomes: string[],
+): Promise<{ id: string; nome: string }[]> {
   const ok = await ownedTopico(owner, topicoId);
   if (!ok) throw new AuthzError("Tópico não encontrado", 404);
-  const trimmed = nome.trim();
-  if (!trimmed) throw new AuthzError("Nome obrigatório");
+  const cleaned = nomes.map((n) => n.trim()).filter(Boolean);
+  if (cleaned.length === 0) throw new AuthzError("Informe ao menos um assunto");
   const max = await sql<{ m: number }>(
     `select coalesce(max(sort_order), -1) as m from assuntos where topico_id = $1`,
     [topicoId],
   );
-  const rows = await sql<{ id: string; nome: string }>(
-    `insert into assuntos (topico_id, nome, sort_order) values ($1, $2, $3)
-     returning id, nome`,
-    [topicoId, trimmed, (max[0]?.m ?? -1) + 1],
-  );
+  let next = (max[0]?.m ?? -1) + 1;
+  const created: { id: string; nome: string }[] = [];
+  for (const nome of cleaned) {
+    const rows = await sql<{ id: string; nome: string }>(
+      `insert into assuntos (topico_id, nome, sort_order) values ($1, $2, $3)
+       returning id, nome`,
+      [topicoId, nome, next],
+    );
+    created.push(rows[0]);
+    next += 1;
+  }
   await touchProfile(ok.profile_id);
-  return rows[0];
+  return created;
 }
 
 /** Insere um assunto logo após `afterAssuntoId` (entre ele e o próximo). */

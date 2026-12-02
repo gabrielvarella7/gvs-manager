@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
+import { parseAssuntoLines } from "@/lib/colar-lista";
 import { formatAbs, minQuestoesPorPdf, minVolumeEstimado } from "@/lib/calc";
 import type { AssuntoNode, MateriaNode, Profile, TreePayload } from "@/lib/types";
 import { Score } from "./Score";
@@ -88,6 +89,67 @@ function ColarListaTopicos({
           }
         >
           Criar tópicos
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            setText("");
+            onDone?.();
+          }}
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ColarListaAssuntos({
+  topicoId,
+  run,
+  onDone,
+}: {
+  topicoId: string;
+  run: RunFn;
+  onDone?: () => void;
+}) {
+  const [text, setText] = useState("");
+  const preview = parseAssuntoLines(text);
+
+  return (
+    <div className="colar-lista-panel">
+      <label htmlFor={`colar-lista-assunto-${topicoId}`}>
+        Cole a lista (um assunto por linha)
+        <textarea
+          id={`colar-lista-assunto-${topicoId}`}
+          rows={8}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={"NR-10\nNR-12\nNR-35"}
+        />
+      </label>
+      <p className="muted dense">
+        {preview.length === 0
+          ? "Nenhuma linha válida ainda."
+          : `${preview.length} assunto${preview.length === 1 ? "" : "s"} serão criados na ordem (números N- na colagem são removidos).`}
+      </p>
+      <div className="row-actions">
+        <button
+          type="button"
+          className="btn primary"
+          disabled={preview.length === 0}
+          onClick={() =>
+            run(async () => {
+              const nomes = parseAssuntoLines(text);
+              if (nomes.length === 0) return;
+              await api.addAssuntosBulk(topicoId, nomes);
+              setText("");
+              onDone?.();
+            })
+          }
+        >
+          Criar assuntos
         </button>
         <button
           type="button"
@@ -653,22 +715,28 @@ function MateriaTabView({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ASSUNTOS_PAGE);
   const [colarAberto, setColarAberto] = useState(false);
+  const [colarAssuntoTopicoId, setColarAssuntoTopicoId] = useState<string | null>(
+    null,
+  );
 
-  // Ao trocar de matéria, fecha expansão e painel de colar.
+  // Ao trocar de matéria, fecha expansão e painéis de colar.
   useEffect(() => {
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
     setColarAberto(false);
+    setColarAssuntoTopicoId(null);
   }, [materia.id]);
 
   function expand(topicoId: string) {
     setExpandedId(topicoId);
     setVisibleCount(ASSUNTOS_PAGE);
+    setColarAssuntoTopicoId(null);
   }
 
   function collapse() {
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
+    setColarAssuntoTopicoId(null);
   }
 
   return (
@@ -822,10 +890,33 @@ function MateriaTabView({
                       >
                         + Assunto
                       </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-expanded={colarAssuntoTopicoId === t.id}
+                        onClick={() =>
+                          setColarAssuntoTopicoId((cur) =>
+                            cur === t.id ? null : t.id,
+                          )
+                        }
+                      >
+                        Colar lista
+                      </button>
                     </div>
 
+                    {colarAssuntoTopicoId === t.id ? (
+                      <ColarListaAssuntos
+                        topicoId={t.id}
+                        run={run}
+                        onDone={() => setColarAssuntoTopicoId(null)}
+                      />
+                    ) : null}
+
                     {t.assuntos.length === 0 ? (
-                      <p className="muted dense">Nenhum assunto ainda. Adicione e registre exercícios.</p>
+                      <p className="muted dense">
+                        Nenhum assunto ainda. Adicione um a um ou use{" "}
+                        <strong>Colar lista</strong>.
+                      </p>
                     ) : (
                       <>
                         <div className="assunto-list">
@@ -865,6 +956,18 @@ function MateriaTabView({
                             }
                           >
                             + Assunto
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            aria-expanded={colarAssuntoTopicoId === t.id}
+                            onClick={() =>
+                              setColarAssuntoTopicoId((cur) =>
+                                cur === t.id ? null : t.id,
+                              )
+                            }
+                          >
+                            Colar lista
                           </button>
                           <button type="button" className="btn" onClick={collapse}>
                             recolher
@@ -1061,6 +1164,9 @@ function EstruturaView({
   run: RunFn;
 }) {
   const [colarMateriaId, setColarMateriaId] = useState<string | null>(null);
+  const [colarAssuntoTopicoId, setColarAssuntoTopicoId] = useState<string | null>(
+    null,
+  );
 
   return (
     <section className="estrutura">
@@ -1176,8 +1282,27 @@ function EstruturaView({
                   >
                     + Assunto
                   </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-expanded={colarAssuntoTopicoId === t.id}
+                    onClick={() =>
+                      setColarAssuntoTopicoId((cur) =>
+                        cur === t.id ? null : t.id,
+                      )
+                    }
+                  >
+                    Colar lista
+                  </button>
                 </div>
               </div>
+              {colarAssuntoTopicoId === t.id ? (
+                <ColarListaAssuntos
+                  topicoId={t.id}
+                  run={run}
+                  onDone={() => setColarAssuntoTopicoId(null)}
+                />
+              ) : null}
               <ul className="struct-assuntos">
                 {t.assuntos.map((a, i) => (
                   <li key={a.id} className="struct-row nested">
