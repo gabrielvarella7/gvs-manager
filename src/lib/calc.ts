@@ -96,3 +96,78 @@ export function scoreTone(value: number | null | undefined): "ok" | "low" | "emp
   if (value === null || value === undefined || Number.isNaN(value)) return "empty";
   return value >= 70 ? "ok" : "low";
 }
+
+/* ── Domínio da matéria (camada aparte da média U20) ───────────────────── */
+
+/**
+ * Fração da `meta: N` (piso de volume do tópico) exigida para elegibilidade.
+ * Default: 50% do lifetime total ≥ meta. Ajuste fácil aqui.
+ */
+export const DOMINIO_VOLUME_FRACAO = 0.5;
+
+/** Média U20 do tópico mínima para contar como dominado (%). */
+export const DOMINIO_MEDIA_MIN = 70;
+
+export type DominioTopicoInput = {
+  /** Soma lifetime das questões do tópico. */
+  total: number;
+  /** Média U20 ponderada atual do tópico (inalterada). */
+  media: number | null;
+  /** Qtd. de assuntos — define `meta: N` via {@link minVolumeEstimado}. */
+  qtdAssuntos: number;
+};
+
+export type DominioMateria = {
+  /** (dominados / N) × 100; 0 se não há tópicos. */
+  percentual: number;
+  dominados: number;
+  totalTopicos: number;
+};
+
+/**
+ * Volume elegível: total lifetime ≥ {@link DOMINIO_VOLUME_FRACAO} × meta:N.
+ * Sem assuntos (meta null) → não elegível.
+ */
+export function topicoElegivelVolume(
+  total: number,
+  qtdAssuntos: number,
+  fracao: number = DOMINIO_VOLUME_FRACAO,
+): boolean {
+  const meta = minVolumeEstimado(qtdAssuntos);
+  if (meta === null) return false;
+  const limiar = meta * fracao;
+  return total >= limiar;
+}
+
+/** Tópico dominado: elegível em volume E média U20 ≥ {@link DOMINIO_MEDIA_MIN}. */
+export function topicoDominado(input: DominioTopicoInput): boolean {
+  if (input.media === null || Number.isNaN(input.media)) return false;
+  if (input.media < DOMINIO_MEDIA_MIN) return false;
+  return topicoElegivelVolume(input.total, input.qtdAssuntos);
+}
+
+/**
+ * Domínio da matéria: cada tópico dominado vale 100/N %.
+ * Tópicos inelegíveis ou com média &lt; 70% não somam.
+ */
+export function dominioMateria(topicos: DominioTopicoInput[]): DominioMateria {
+  const totalTopicos = topicos.length;
+  if (totalTopicos === 0) {
+    return { percentual: 0, dominados: 0, totalTopicos: 0 };
+  }
+  const dominados = topicos.filter(topicoDominado).length;
+  return {
+    percentual: (dominados / totalTopicos) * 100,
+    dominados,
+    totalTopicos,
+  };
+}
+
+/** Linha curta PT-BR: "Domínio 30% (3/10)". Null se não há tópicos. */
+export function formatDominio(d: DominioMateria | null | undefined): string | null {
+  if (!d || d.totalTopicos <= 0) return null;
+  const pct = Number.isInteger(d.percentual)
+    ? String(d.percentual)
+    : d.percentual.toFixed(1).replace(".", ",");
+  return `Domínio ${pct}% (${d.dominados}/${d.totalTopicos})`;
+}

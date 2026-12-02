@@ -33,7 +33,16 @@ export type TopicoNode = {
   media: number | null;
   /** Soma dos totais de todos os assuntos do tópico. */
   total: number;
+  /** true se elegível em volume e média U20 ≥ limiar de domínio. */
+  dominado: boolean;
   assuntos: AssuntoNode[];
+};
+
+/** Domínio da matéria: fração de tópicos dominados (não substitui a média). */
+export type DominioMateriaInfo = {
+  percentual: number;
+  dominados: number;
+  totalTopicos: number;
 };
 
 export type MateriaNode = {
@@ -43,6 +52,8 @@ export type MateriaNode = {
   media: number | null;
   /** Soma dos totais de todos os tópicos da matéria. */
   total: number;
+  /** Camada de domínio (ao lado da média U20). */
+  dominio: DominioMateriaInfo;
   topicos: TopicoNode[];
 };
 

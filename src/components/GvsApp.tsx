@@ -7,7 +7,12 @@ import {
   parseAssuntoLines,
   type OcrTitleLine,
 } from "@/lib/colar-lista";
-import { formatAbs, minQuestoesPorPdf, minVolumeEstimado } from "@/lib/calc";
+import {
+  formatAbs,
+  formatDominio,
+  minQuestoesPorPdf,
+  minVolumeEstimado,
+} from "@/lib/calc";
 import type { AssuntoNode, MateriaNode, Profile, TreePayload } from "@/lib/types";
 import { Score } from "./Score";
 import { ConfirmButton, promptName } from "./PromptName";
@@ -831,7 +836,9 @@ function VisaoGeral({
         </button>
       </div>
       <div className="materia-grid">
-        {tree.materias.map((m, mi) => (
+        {tree.materias.map((m, mi) => {
+          const dominioLabel = formatDominio(m.dominio);
+          return (
           <article key={m.id} className="materia-block">
             <header className="materia-head">
               <button type="button" className="linkish" onClick={() => onOpenMateria(m.id)}>
@@ -840,6 +847,9 @@ function VisaoGeral({
               <div className="media-label">
                 <span>MÉDIA</span>
                 <Score value={m.media} size="lg" />
+                {dominioLabel ? (
+                  <span className="dominio-line">{dominioLabel}</span>
+                ) : null}
                 <span className="totais-line">Totais: {formatAbs(m.total)}</span>
               </div>
             </header>
@@ -891,7 +901,8 @@ function VisaoGeral({
               </ul>
             )}
           </article>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -940,13 +951,18 @@ function MateriaTabView({
     setColarAssuntoTopicoId((cur) => (cur === topicoId ? null : topicoId));
   }
 
+  const dominioLabel = formatDominio(materia.dominio);
+
   return (
     <section className="detail materia-tab">
       <div className="page-head">
         <div>
           <h1>{materiaLabel(ordem, materia.nome)}</h1>
-          <p className="muted">
+          <p className="muted materia-media-line">
             MÉDIA <Score value={materia.media} />
+            {dominioLabel ? (
+              <span className="dominio-inline">{dominioLabel}</span>
+            ) : null}
           </p>
         </div>
         <div className="row-actions">

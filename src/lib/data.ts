@@ -1,5 +1,11 @@
 import { sql } from "./db";
-import { acumuladoU20, janelaU20, razaoPonderada } from "./calc";
+import {
+  acumuladoU20,
+  dominioMateria,
+  janelaU20,
+  razaoPonderada,
+  topicoDominado,
+} from "./calc";
 import {
   MATERIA_RENAMES,
   SEED_MATERIAS,
@@ -571,12 +577,18 @@ export async function loadTree(
       topicWindow.quantidade > 0 ? [topicWindow] : [],
     );
     const total = as.reduce((sum, x) => sum + x.total, 0);
+    const dominado = topicoDominado({
+      total,
+      media,
+      qtdAssuntos: as.length,
+    });
     const node: TopicoNode = {
       id: t.id,
       nome: t.nome,
       sort_order: t.sort_order,
       media,
       total,
+      dominado,
       assuntos: as,
     };
     const list = topicosByMateria.get(t.materia_id) ?? [];
@@ -593,12 +605,20 @@ export async function loadTree(
       windowBlocos.filter((b) => b.quantidade > 0),
     );
     const total = ts.reduce((sum, x) => sum + x.total, 0);
+    const dominio = dominioMateria(
+      ts.map((t) => ({
+        total: t.total,
+        media: t.media,
+        qtdAssuntos: t.assuntos.length,
+      })),
+    );
     return {
       id: m.id,
       nome: m.nome,
       sort_order: m.sort_order,
       media,
       total,
+      dominio,
       topicos: ts,
     };
   });
