@@ -160,6 +160,18 @@ Profa. Maria Silva
     );
   });
 
+  it("strips glued circle OCR junk and fixes CIPA Ill→III", () => {
+    assert.deepEqual(
+      extractAssuntosFromOcr(
+        "oO NR 05 - Comissao - CIPA II\nNR 05 - Comissao - CIPA Ill\n",
+      ),
+      [
+        "NR 05 - Comissão - CIPA II",
+        "NR 05 - Comissão - CIPA III",
+      ],
+    );
+  });
+
   it("verifies NRO5/NROS/NR OS Comissão → NR 05 Comissão (CIPA)", () => {
     const raw = `
 Meus cursos

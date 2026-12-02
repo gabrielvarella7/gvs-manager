@@ -124,6 +124,17 @@ const ACCENT_FIXES: Array<[RegExp, string]> = [
   [/\bacidentes\b/gi, "Acidentes"],
 ];
 
+/** OCR costuma ler “III” como “Ill” / “lll” depois de CIPA. */
+function restoreCipaRoman(text: string): string {
+  return text.replace(/\b(CIPA)\s+([Il1|]{1,4})\b/gi, (_full, cipa: string, rom: string) => {
+    const n = rom.replace(/[l1|]/gi, "I").replace(/i/g, "I").length;
+    const map: Record<number, string> = { 1: "I", 2: "II", 3: "III", 4: "IV" };
+    const fixed = map[n];
+    if (!fixed) return `${cipa} ${rom}`;
+    return `${cipa} ${fixed}`;
+  });
+}
+
 export function restoreConfidentAccents(text: string): string {
   let out = text;
   for (const [re, replacement] of ACCENT_FIXES) {
@@ -138,8 +149,13 @@ export function restoreConfidentAccents(text: string): string {
       return replacement;
     });
   }
+  out = restoreCipaRoman(out);
   return out;
 }
+
+/** Índice do círculo colado (“oO NR…”, “OO NR…”, “Il NR…”). */
+const LEADING_OCR_GLUED =
+  /^([oO0°º]{1,3}|[Il1|]{1,3})\s+(?=N\s*R\b)/i;
 
 /** Camada de verificação pós-OCR: NR + acentos + strip Prof. residual. */
 export function verifyOcrTitle(
@@ -147,9 +163,15 @@ export function verifyOcrTitle(
   confidence: number | null = null,
 ): OcrTitleLine {
   const raw = stripTrailingProfessor(rawTitle.replace(/\s+/g, " ").trim());
-  let verified = normalizeNrCode(raw);
+  let verified = raw;
+  // Junk do círculo da lista fica no “bruto”; some só no verificado.
+  for (let i = 0; i < 3; i++) {
+    const next = verified.replace(LEADING_OCR_GLUED, "").trim();
+    if (next === verified) break;
+    verified = next;
+  }
+  verified = normalizeNrCode(verified);
   verified = restoreConfidentAccents(verified);
-  // Normaliza hífens OCR ruidosos ao redor de NR (já tratado) e espaços.
   verified = verified.replace(/\s+/g, " ").trim();
   const lowConfidence =
     confidence != null && Number.isFinite(confidence)
