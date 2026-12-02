@@ -1225,3 +1225,105 @@ h2 {
     font-size: 1.08rem;
   }
 }
+
+/* Modal de nome / confirmação (substitui window.prompt / confirm) */
+.name-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(2, 22, 12, 0.55);
+}
+
+.name-modal {
+  width: min(100%, 26rem);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 1rem 1.1rem 1.1rem;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line-soft);
+}
+
+.name-modal-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.name-modal-message {
+  margin: 0 0 1rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.name-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.name-modal-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.name-modal-label input {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 0.55rem 0.6rem;
+  font-size: 1rem;
+}
+
+.name-modal-label input:focus {
+  outline: 2px solid color-mix(in srgb, var(--green) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.name-modal-error {
+  margin: 0;
+  color: var(--grenat);
+  font-size: 0.85rem;
+}
+
+.name-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.name-modal-actions .btn.ghost {
+  color: var(--ink-muted);
+  border-color: var(--line-soft);
+}
+
+.name-modal-actions .btn.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+
+.name-modal-actions .btn.danger {
+  background: var(--grenat);
+  border-color: var(--grenat);
+  color: #fff;
+}
+
+@media (min-width: 640px) {
+  .name-modal-backdrop {
+    align-items: center;
+  }
+}

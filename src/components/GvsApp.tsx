@@ -1207,13 +1207,15 @@ function EstruturaView({
                       <button
                         type="button"
                         className="btn ghost"
-                        onClick={() =>
-                          run(async () => {
+                        onClick={() => {
+                          void (async () => {
                             const nome = await promptName("Nome do assunto (abaixo)");
                             if (!nome) return;
-                            await api.addAssuntoAfter(a.id, nome);
-                          })
-                        }
+                            await run(async () => {
+                              await api.addAssuntoAfter(a.id, nome);
+                            });
+                          })();
+                        }}
                       >
                         +assunto abaixo
                       </button>
