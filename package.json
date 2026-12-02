@@ -7,7 +7,7 @@
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/calc.test.ts src/lib/assunto-order.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/calc.test.ts src/lib/assunto-order.test.ts src/lib/colar-lista.test.ts",
     "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {

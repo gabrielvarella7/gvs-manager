@@ -1,5 +1,5 @@
 import { json, requireViewer } from "@/lib/auth";
-import { AuthzError, addAssunto, addAssuntoAfter } from "@/lib/data";
+import { AuthzError, addAssunto, addAssuntoAfter, addAssuntosBulk } from "@/lib/data";
 
 export async function POST(request: Request) {
   const viewer = await requireViewer(request);
@@ -8,12 +8,22 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       topicoId?: string;
       nome?: string;
+      nomes?: string[];
       afterAssuntoId?: string;
     };
+    const owner = { sub: viewer.sub, stage: viewer.stage };
+
+    if (Array.isArray(body.nomes)) {
+      if (!body.topicoId) {
+        return json({ error: "topicoId e nomes obrigatórios" }, { status: 400 });
+      }
+      const assuntos = await addAssuntosBulk(owner, body.topicoId, body.nomes);
+      return json({ assuntos }, { status: 201 });
+    }
+
     if (!body.nome?.trim()) {
       return json({ error: "nome obrigatório" }, { status: 400 });
     }
-    const owner = { sub: viewer.sub, stage: viewer.stage };
 
     if (body.afterAssuntoId) {
       const assunto = await addAssuntoAfter(owner, body.afterAssuntoId, body.nome);
@@ -21,7 +31,7 @@ export async function POST(request: Request) {
     }
 
     if (!body.topicoId) {
-      return json({ error: "topicoId e nome obrigatórios" }, { status: 400 });
+      return json({ error: "topicoId e nome (ou nomes) obrigatórios" }, { status: 400 });
     }
     const assunto = await addAssunto(owner, body.topicoId, body.nome);
     return json({ assunto }, { status: 201 });
