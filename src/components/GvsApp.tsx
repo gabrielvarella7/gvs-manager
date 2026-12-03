@@ -33,6 +33,30 @@ async function ocrImageToVerifiedLines(
   }
 }
 
+/** OCR de vários prints na ordem dada; concatena as linhas (lista única). */
+async function ocrPrintsToVerifiedLines(
+  files: Array<File | Blob>,
+): Promise<OcrTitleLine[]> {
+  const merged: OcrTitleLine[] = [];
+  for (const file of files) {
+    const lines = await ocrImageToVerifiedLines(file);
+    merged.push(...lines);
+  }
+  return merged;
+}
+
+function clipboardImageBlobs(data: DataTransfer | null): Blob[] {
+  if (!data?.items) return [];
+  const out: Blob[] = [];
+  for (const item of data.items) {
+    if (item.type.startsWith("image/")) {
+      const blob = item.getAsFile();
+      if (blob) out.push(blob);
+    }
+  }
+  return out;
+}
+
 const ASSUNTOS_PAGE = 10;
 
 /** Rótulos de aba mais legíveis; o nome na base continua o da matéria. */
@@ -134,17 +158,19 @@ function ColarListaAssuntos({
   topicoId,
   run,
   onDone,
+  initialPosition = "below",
 }: {
   topicoId: string;
   run: RunFn;
   onDone?: () => void;
+  initialPosition?: "above" | "below";
 }) {
   const [text, setText] = useState("");
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [ocrHint, setOcrHint] = useState<string | null>(null);
   const [ocrReview, setOcrReview] = useState<OcrTitleLine[] | null>(null);
-  const [lastPrint, setLastPrint] = useState<Blob | null>(null);
+  const [prints, setPrints] = useState<Blob[]>([]);
   const preview = parseAssuntoLines(text);
   const printInputId = `colar-lista-print-${topicoId}`;
   const reviewHasLow = ocrReview?.some((l) => l.lowConfidence) ?? false;
@@ -156,39 +182,54 @@ function ColarListaAssuntos({
     setOcrReview(null);
   }
 
-  async function applyPrint(file: File | Blob | null | undefined) {
-    if (!file) return;
+  function applyOcrResult(lines: OcrTitleLine[], printCount: number) {
+    if (lines.length === 0) {
+      setOcrReview(null);
+      setText("");
+      setOcrError(
+        printCount > 1
+          ? "Não encontrei títulos nos prints. Ajuste as imagens ou cole o texto manualmente."
+          : "Não encontrei títulos no print. Ajuste a imagem ou cole o texto manualmente.",
+      );
+      setOcrHint(null);
+      return;
+    }
+    setOcrReview(lines);
+    setText(lines.map((l) => l.verified).join("\n"));
+    const nLow = lines.filter((l) => l.lowConfidence).length;
+    const nFix = lines.filter((l) => l.changed).length;
+    const parts: string[] = [];
+    if (printCount > 1) {
+      parts.push(
+        `${printCount} prints lidos na ordem · lista única com ${lines.length} linha${lines.length === 1 ? "" : "s"}.`,
+      );
+    }
+    parts.push("Revise antes de criar — nada é gravado até você confirmar.");
+    if (nFix > 0) {
+      parts.push(
+        `${nFix} linha${nFix === 1 ? "" : "s"} normalizada${nFix === 1 ? "" : "s"} (NR / acentos).`,
+      );
+    }
+    if (nLow > 0) {
+      parts.push(
+        `${nLow} com baixa confiança (destacada${nLow === 1 ? "" : "s"}).`,
+      );
+    }
+    setOcrHint(parts.join(" "));
+    setOcrError(null);
+  }
+
+  async function runOcrOnPrints(nextPrints: Blob[]) {
     setOcrError(null);
     setOcrHint(null);
     setOcrBusy(true);
-    setLastPrint(file);
     try {
-      const lines = await ocrImageToVerifiedLines(file);
-      if (lines.length === 0) {
-        setOcrReview(null);
-        setOcrError(
-          "Não encontrei títulos no print. Ajuste a imagem ou cole o texto manualmente.",
-        );
+      if (nextPrints.length === 0) {
+        clearOcrState();
         return;
       }
-      setOcrReview(lines);
-      setText(lines.map((l) => l.verified).join("\n"));
-      const nLow = lines.filter((l) => l.lowConfidence).length;
-      const nFix = lines.filter((l) => l.changed).length;
-      const parts = [
-        "Revise antes de criar — nada é gravado até você confirmar.",
-      ];
-      if (nFix > 0) {
-        parts.push(
-          `${nFix} linha${nFix === 1 ? "" : "s"} normalizada${nFix === 1 ? "" : "s"} (NR / acentos).`,
-        );
-      }
-      if (nLow > 0) {
-        parts.push(
-          `${nLow} com baixa confiança (destacada${nLow === 1 ? "" : "s"}).`,
-        );
-      }
-      setOcrHint(parts.join(" "));
+      const lines = await ocrPrintsToVerifiedLines(nextPrints);
+      applyOcrResult(lines, nextPrints.length);
     } catch (err) {
       console.error(err);
       setOcrReview(null);
@@ -200,20 +241,41 @@ function ColarListaAssuntos({
     }
   }
 
+  /** Acrescenta prints (anexo ou colagem) e faz OCR de todos na ordem. */
+  async function addPrints(files: Array<File | Blob | null | undefined>) {
+    const incoming = files.filter((f): f is File | Blob => Boolean(f));
+    if (incoming.length === 0) return;
+    const next = [...prints, ...incoming];
+    setPrints(next);
+    await runOcrOnPrints(next);
+  }
+
+  async function removePrintAt(index: number) {
+    const next = prints.filter((_, i) => i !== index);
+    setPrints(next);
+    await runOcrOnPrints(next);
+  }
+
+  function submitColar(position: "above" | "below") {
+    run(async () => {
+      const nomes = parseAssuntoLines(text);
+      if (nomes.length === 0) return;
+      await api.addAssuntosBulk(topicoId, nomes, position);
+      setText("");
+      clearOcrState();
+      setPrints([]);
+      onDone?.();
+    });
+  }
+
   return (
     <div
       className="colar-lista-panel"
       onPaste={(e) => {
-        const items = e.clipboardData?.items;
-        if (!items) return;
-        for (const item of items) {
-          if (item.type.startsWith("image/")) {
-            e.preventDefault();
-            const blob = item.getAsFile();
-            void applyPrint(blob);
-            return;
-          }
-        }
+        const images = clipboardImageBlobs(e.clipboardData);
+        if (images.length === 0) return;
+        e.preventDefault();
+        void addPrints(images);
       }}
     >
       <label htmlFor={`colar-lista-assunto-${topicoId}`}>
@@ -224,7 +286,6 @@ function ColarListaAssuntos({
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            // Edição manual: sai do modo “só OCR”; mantém revisão se ainda houver.
           }}
           placeholder={"NR 05 – Comissão – CIPA\nNR 10\nNR 12"}
           disabled={ocrBusy}
@@ -234,37 +295,64 @@ function ColarListaAssuntos({
       <div className="colar-lista-print">
         <span className="colar-lista-print-label">Do print</span>
         <p className="muted dense">
-          Anexe ou cole (Ctrl+V) um print da lista do LMS. Normaliza códigos NR
-          (ex. NRO5→NR 05), acentos confiáveis e remove Prof. / chrome. Sempre
-          revise antes de criar.
+          Anexe ou cole (Ctrl+V) um ou vários prints da lista do LMS. Vários
+          prints viram uma lista só, na ordem em que foram adicionados.
+          Normaliza códigos NR (ex. NRO5→NR 05), acentos confiáveis e remove
+          Prof. / chrome. Sempre revise antes de criar.
         </p>
         <div className="row-actions">
           <label htmlFor={printInputId} className="btn ghost file-btn">
-            {ocrBusy ? "Lendo print…" : "Anexar print"}
+            {ocrBusy ? "Lendo print…" : "Anexar prints"}
             <input
               id={printInputId}
               type="file"
               accept="image/*"
+              multiple
               hidden
               disabled={ocrBusy}
               onChange={(e) => {
-                const file = e.target.files?.[0];
+                const files = e.target.files ? Array.from(e.target.files) : [];
                 e.target.value = "";
-                void applyPrint(file);
+                void addPrints(files);
               }}
             />
           </label>
-          {lastPrint ? (
+          {prints.length > 0 ? (
             <button
               type="button"
               className="btn ghost"
               disabled={ocrBusy}
-              onClick={() => void applyPrint(lastPrint)}
+              onClick={() => void runOcrOnPrints(prints)}
             >
               Re-OCR
             </button>
           ) : null}
         </div>
+        {prints.length > 0 ? (
+          <ul className="colar-prints-list" aria-label="Prints anexados">
+            {prints.map((blob, i) => {
+              const name =
+                blob instanceof File && blob.name
+                  ? blob.name
+                  : `Print ${i + 1}`;
+              return (
+                <li key={`${i}-${blob.size}-${name}`} className="colar-print-item">
+                  <span className="colar-print-name">
+                    {i + 1}. {name}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn ghost btn-renomear"
+                    disabled={ocrBusy}
+                    onClick={() => void removePrintAt(i)}
+                  >
+                    Remover
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         {ocrHint ? <p className="muted dense">{ocrHint}</p> : null}
         {ocrError ? <p className="form-error dense">{ocrError}</p> : null}
 
@@ -272,6 +360,9 @@ function ColarListaAssuntos({
           <div className="ocr-review" aria-live="polite">
             <div className="ocr-review-banner">
               Revise antes de criar
+              {prints.length > 1
+                ? ` · ${prints.length} prints na ordem`
+                : null}
               {reviewChanged ? " · títulos verificados" : null}
               {reviewHasLow ? " · confira linhas em destaque" : null}
             </div>
@@ -315,7 +406,7 @@ function ColarListaAssuntos({
             </div>
             <p className="muted dense">
               Edite a lista acima se precisar; só cria ao clicar em{" "}
-              <strong>Criar assuntos</strong>.
+              <strong>Colar acima</strong> ou <strong>Colar abaixo</strong>.
             </p>
           </div>
         ) : null}
@@ -323,29 +414,33 @@ function ColarListaAssuntos({
 
       <p className="muted dense">
         {ocrBusy
-          ? "OCR em andamento…"
+          ? prints.length > 1
+            ? `OCR em andamento (${prints.length} prints)…`
+            : "OCR em andamento…"
           : preview.length === 0
             ? "Nenhuma linha válida ainda."
-            : `${preview.length} assunto${preview.length === 1 ? "" : "s"} serão criados na ordem (números N- na colagem são removidos).`}
+            : `${preview.length} assunto${preview.length === 1 ? "" : "s"} na ordem (números N- na colagem são removidos).`}
       </p>
       <div className="row-actions">
         <button
           type="button"
-          className="btn primary"
-          disabled={preview.length === 0 || ocrBusy}
-          onClick={() =>
-            run(async () => {
-              const nomes = parseAssuntoLines(text);
-              if (nomes.length === 0) return;
-              await api.addAssuntosBulk(topicoId, nomes);
-              setText("");
-              clearOcrState();
-              setLastPrint(null);
-              onDone?.();
-            })
+          className={
+            initialPosition === "above" ? "btn primary" : "btn"
           }
+          disabled={preview.length === 0 || ocrBusy}
+          onClick={() => submitColar("above")}
         >
-          Criar assuntos
+          Colar acima
+        </button>
+        <button
+          type="button"
+          className={
+            initialPosition === "below" ? "btn primary" : "btn"
+          }
+          disabled={preview.length === 0 || ocrBusy}
+          onClick={() => submitColar("below")}
+        >
+          Colar abaixo
         </button>
         <button
           type="button"
@@ -354,7 +449,7 @@ function ColarListaAssuntos({
           onClick={() => {
             setText("");
             clearOcrState();
-            setLastPrint(null);
+            setPrints([]);
             onDone?.();
           }}
         >
@@ -920,35 +1015,73 @@ function MateriaTabView({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ASSUNTOS_PAGE);
   const [colarAberto, setColarAberto] = useState(false);
-  const [colarAssuntoTopicoId, setColarAssuntoTopicoId] = useState<string | null>(
-    null,
-  );
+  const [colarAssunto, setColarAssunto] = useState<{
+    topicoId: string;
+    position: "above" | "below";
+  } | null>(null);
+  const [excluirAssuntoTopicoId, setExcluirAssuntoTopicoId] = useState<
+    string | null
+  >(null);
+  const [selectedAssuntoIds, setSelectedAssuntoIds] = useState<string[]>([]);
 
-  // Ao trocar de matéria, fecha expansão e painéis de colar.
+  // Ao trocar de matéria, fecha expansão e painéis de colar / exclusão.
   useEffect(() => {
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
     setColarAberto(false);
-    setColarAssuntoTopicoId(null);
+    setColarAssunto(null);
+    setExcluirAssuntoTopicoId(null);
+    setSelectedAssuntoIds([]);
   }, [materia.id]);
 
-  function expand(topicoId: string, opts?: { openColar?: boolean }) {
+  function clearExcluirMode() {
+    setExcluirAssuntoTopicoId(null);
+    setSelectedAssuntoIds([]);
+  }
+
+  function expand(topicoId: string, opts?: { openColar?: "above" | "below" }) {
     setExpandedId(topicoId);
     setVisibleCount(ASSUNTOS_PAGE);
-    setColarAssuntoTopicoId(opts?.openColar ? topicoId : null);
+    setColarAssunto(
+      opts?.openColar ? { topicoId, position: opts.openColar } : null,
+    );
   }
 
   function collapse() {
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
-    setColarAssuntoTopicoId(null);
+    setColarAssunto(null);
+    clearExcluirMode();
   }
 
-  /** Abre o painel Colar lista no card do tópico (expande se estiver fechado). */
-  function toggleColarAssuntos(topicoId: string) {
+  /** Abre o painel Colar acima/abaixo no card do tópico (expande se estiver fechado). */
+  function openColarAssuntos(
+    topicoId: string,
+    position: "above" | "below",
+  ) {
     setExpandedId(topicoId);
     setVisibleCount(ASSUNTOS_PAGE);
-    setColarAssuntoTopicoId((cur) => (cur === topicoId ? null : topicoId));
+    clearExcluirMode();
+    setColarAssunto((cur) =>
+      cur?.topicoId === topicoId && cur.position === position
+        ? null
+        : { topicoId, position },
+    );
+  }
+
+  function startExcluirAssuntos(topicoId: string, assuntoCount: number) {
+    setExpandedId(topicoId);
+    // Mostra todos os assuntos no modo multi-seleção (checkboxes visíveis).
+    setVisibleCount(Math.max(ASSUNTOS_PAGE, assuntoCount));
+    setColarAssunto(null);
+    setExcluirAssuntoTopicoId(topicoId);
+    setSelectedAssuntoIds([]);
+  }
+
+  function toggleAssuntoSelected(id: string) {
+    setSelectedAssuntoIds((cur) =>
+      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
+    );
   }
 
   const dominioLabel = formatDominio(materia.dominio);
@@ -1027,6 +1160,12 @@ function MateriaTabView({
             const open = expandedId === t.id;
             const shown = open ? t.assuntos.slice(0, visibleCount) : [];
             const hasMore = open && visibleCount < t.assuntos.length;
+            const colarOpen = colarAssunto?.topicoId === t.id;
+            const excluirOpen = excluirAssuntoTopicoId === t.id;
+            const allIds = t.assuntos.map((a) => a.id);
+            const allSelected =
+              allIds.length > 0 &&
+              allIds.every((id) => selectedAssuntoIds.includes(id));
 
             return (
               <li key={t.id} className={open ? "topico-card open" : "topico-card"}>
@@ -1077,12 +1216,39 @@ function MateriaTabView({
                     />
                     <button
                       type="button"
-                      className="btn"
-                      aria-expanded={colarAssuntoTopicoId === t.id}
-                      title="Colar lista de assuntos neste tópico"
-                      onClick={() => toggleColarAssuntos(t.id)}
+                      className={excluirOpen ? "btn primary" : "btn"}
+                      aria-pressed={excluirOpen}
+                      title="Selecionar vários assuntos para excluir"
+                      disabled={t.assuntos.length === 0}
+                      onClick={() =>
+                        excluirOpen
+                          ? clearExcluirMode()
+                          : startExcluirAssuntos(t.id, t.assuntos.length)
+                      }
                     >
-                      Colar lista
+                      Excluir assuntos
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-expanded={
+                        colarOpen && colarAssunto?.position === "above"
+                      }
+                      title="Colar lista de assuntos acima dos atuais"
+                      onClick={() => openColarAssuntos(t.id, "above")}
+                    >
+                      Colar acima
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-expanded={
+                        colarOpen && colarAssunto?.position === "below"
+                      }
+                      title="Colar lista de assuntos abaixo dos atuais"
+                      onClick={() => openColarAssuntos(t.id, "below")}
+                    >
+                      Colar abaixo
                     </button>
                     {open ? (
                       <button type="button" className="btn" onClick={collapse}>
@@ -1119,25 +1285,103 @@ function MateriaTabView({
                       <button
                         type="button"
                         className="btn"
-                        aria-expanded={colarAssuntoTopicoId === t.id}
-                        onClick={() => toggleColarAssuntos(t.id)}
+                        aria-expanded={
+                          colarOpen && colarAssunto?.position === "above"
+                        }
+                        onClick={() => openColarAssuntos(t.id, "above")}
                       >
-                        Colar lista
+                        Colar acima
                       </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-expanded={
+                          colarOpen && colarAssunto?.position === "below"
+                        }
+                        onClick={() => openColarAssuntos(t.id, "below")}
+                      >
+                        Colar abaixo
+                      </button>
+                      {t.assuntos.length > 0 ? (
+                        <button
+                          type="button"
+                          className={excluirOpen ? "btn primary" : "btn"}
+                          aria-pressed={excluirOpen}
+                          onClick={() =>
+                            excluirOpen
+                              ? clearExcluirMode()
+                              : startExcluirAssuntos(t.id, t.assuntos.length)
+                          }
+                        >
+                          Excluir assuntos
+                        </button>
+                      ) : null}
                     </div>
 
-                    {colarAssuntoTopicoId === t.id ? (
+                    {colarOpen && colarAssunto ? (
                       <ColarListaAssuntos
                         topicoId={t.id}
                         run={run}
-                        onDone={() => setColarAssuntoTopicoId(null)}
+                        initialPosition={colarAssunto.position}
+                        onDone={() => setColarAssunto(null)}
                       />
+                    ) : null}
+
+                    {excluirOpen ? (
+                      <div className="excluir-assuntos-bar" role="group">
+                        <label className="excluir-select-all">
+                          <input
+                            type="checkbox"
+                            checked={allSelected}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedAssuntoIds(allIds);
+                              } else {
+                                setSelectedAssuntoIds([]);
+                              }
+                            }}
+                          />
+                          Selecionar tudo
+                        </label>
+                        <span className="muted dense">
+                          {selectedAssuntoIds.length} selecionado
+                          {selectedAssuntoIds.length === 1 ? "" : "s"}
+                        </span>
+                        <ConfirmButton
+                          label={
+                            selectedAssuntoIds.length > 0
+                              ? `Excluir ${selectedAssuntoIds.length}`
+                              : "Excluir selecionados"
+                          }
+                          confirm={`Excluir ${selectedAssuntoIds.length} assunto${selectedAssuntoIds.length === 1 ? "" : "s"} deste tópico?`}
+                          className="btn danger"
+                          disabled={selectedAssuntoIds.length === 0}
+                          onConfirm={() =>
+                            run(async () => {
+                              if (selectedAssuntoIds.length === 0) return;
+                              await api.deleteAssuntosBulk(
+                                t.id,
+                                selectedAssuntoIds,
+                              );
+                              clearExcluirMode();
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="btn ghost"
+                          onClick={clearExcluirMode}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
                     ) : null}
 
                     {t.assuntos.length === 0 ? (
                       <p className="muted dense">
                         Nenhum assunto ainda. Adicione um a um ou use{" "}
-                        <strong>Colar lista</strong>.
+                        <strong>Colar acima</strong> /{" "}
+                        <strong>Colar abaixo</strong>.
                       </p>
                     ) : (
                       <>
@@ -1149,6 +1393,9 @@ function MateriaTabView({
                               ordem={i + 1}
                               qtdAssuntos={t.assuntos.length}
                               run={run}
+                              selectMode={excluirOpen}
+                              selected={selectedAssuntoIds.includes(a.id)}
+                              onToggleSelect={() => toggleAssuntoSelected(a.id)}
                             />
                           ))}
                         </div>
@@ -1182,10 +1429,22 @@ function MateriaTabView({
                           <button
                             type="button"
                             className="btn"
-                            aria-expanded={colarAssuntoTopicoId === t.id}
-                            onClick={() => toggleColarAssuntos(t.id)}
+                            aria-expanded={
+                              colarOpen && colarAssunto?.position === "above"
+                            }
+                            onClick={() => openColarAssuntos(t.id, "above")}
                           >
-                            Colar lista
+                            Colar acima
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            aria-expanded={
+                              colarOpen && colarAssunto?.position === "below"
+                            }
+                            onClick={() => openColarAssuntos(t.id, "below")}
+                          >
+                            Colar abaixo
                           </button>
                           <button type="button" className="btn" onClick={collapse}>
                             recolher
@@ -1209,20 +1468,38 @@ function AssuntoCard({
   ordem,
   qtdAssuntos,
   run,
+  selectMode = false,
+  selected = false,
+  onToggleSelect,
 }: {
   assunto: AssuntoNode;
   ordem: number;
   qtdAssuntos: number;
   run: RunFn;
+  selectMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }) {
   const display = assuntoLabel(ordem, assunto.nome);
   const porPdf = minQuestoesPorPdf(qtdAssuntos);
   const totalMetPdf = meetsPerPdf(assunto.total, qtdAssuntos);
   return (
-    <article className="assunto-row">
+    <article className={selected ? "assunto-row assunto-row-selected" : "assunto-row"}>
       <div className="assunto-main">
         <div className="assunto-title-line">
+          {selectMode ? (
+            <label className="assunto-select">
+              <input
+                type="checkbox"
+                checked={selected}
+                onChange={() => onToggleSelect?.()}
+                aria-label={`Selecionar ${display}`}
+              />
+            </label>
+          ) : null}
           <div className="assunto-title">{display}</div>
+          {selectMode ? null : (
+            <>
           <button
             type="button"
             className="btn ghost btn-renomear"
@@ -1270,17 +1547,21 @@ function AssuntoCard({
           >
             +assunto abaixo
           </button>
+            </>
+          )}
         </div>
         <div className="assunto-side">
-          <ConfirmButton
-            label="×"
-            title={`Excluir assunto “${assunto.nome}”`}
-            confirm={`Excluir assunto “${assunto.nome}”?`}
-            className="btn-x"
-            onConfirm={() =>
-              run(async () => api.deleteAssunto(assunto.id).then(() => undefined))
-            }
-          />
+          {selectMode ? null : (
+            <ConfirmButton
+              label="×"
+              title={`Excluir assunto “${assunto.nome}”`}
+              confirm={`Excluir assunto “${assunto.nome}”?`}
+              className="btn-x"
+              onConfirm={() =>
+                run(async () => api.deleteAssunto(assunto.id).then(() => undefined))
+              }
+            />
+          )}
           <div className="u20">
             <span>ACUMULADO U20</span>
             <Score value={assunto.u20} size="lg" />
@@ -1382,9 +1663,43 @@ function EstruturaView({
   run: RunFn;
 }) {
   const [colarMateriaId, setColarMateriaId] = useState<string | null>(null);
-  const [colarAssuntoTopicoId, setColarAssuntoTopicoId] = useState<string | null>(
-    null,
-  );
+  const [colarAssunto, setColarAssunto] = useState<{
+    topicoId: string;
+    position: "above" | "below";
+  } | null>(null);
+  const [excluirAssuntoTopicoId, setExcluirAssuntoTopicoId] = useState<
+    string | null
+  >(null);
+  const [selectedAssuntoIds, setSelectedAssuntoIds] = useState<string[]>([]);
+
+  function clearExcluirMode() {
+    setExcluirAssuntoTopicoId(null);
+    setSelectedAssuntoIds([]);
+  }
+
+  function openColarAssuntos(
+    topicoId: string,
+    position: "above" | "below",
+  ) {
+    clearExcluirMode();
+    setColarAssunto((cur) =>
+      cur?.topicoId === topicoId && cur.position === position
+        ? null
+        : { topicoId, position },
+    );
+  }
+
+  function startExcluirAssuntos(topicoId: string) {
+    setColarAssunto(null);
+    setExcluirAssuntoTopicoId(topicoId);
+    setSelectedAssuntoIds([]);
+  }
+
+  function toggleAssuntoSelected(id: string) {
+    setSelectedAssuntoIds((cur) =>
+      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
+    );
+  }
 
   return (
     <section className="estrutura">
@@ -1463,7 +1778,15 @@ function EstruturaView({
               onDone={() => setColarMateriaId(null)}
             />
           ) : null}
-          {m.topicos.map((t, ti) => (
+          {m.topicos.map((t, ti) => {
+            const colarOpen = colarAssunto?.topicoId === t.id;
+            const excluirOpen = excluirAssuntoTopicoId === t.id;
+            const allIds = t.assuntos.map((a) => a.id);
+            const allSelected =
+              allIds.length > 0 &&
+              allIds.every((id) => selectedAssuntoIds.includes(id));
+
+            return (
             <div key={t.id} className="struct-topico">
               <div className="struct-row">
                 <span>{topicoLabel(ti + 1, t.nome)}</span>
@@ -1502,29 +1825,115 @@ function EstruturaView({
                   </button>
                   <button
                     type="button"
-                    className="btn"
-                    aria-expanded={colarAssuntoTopicoId === t.id}
+                    className={excluirOpen ? "btn primary" : "btn"}
+                    aria-pressed={excluirOpen}
+                    disabled={t.assuntos.length === 0}
                     onClick={() =>
-                      setColarAssuntoTopicoId((cur) =>
-                        cur === t.id ? null : t.id,
-                      )
+                      excluirOpen
+                        ? clearExcluirMode()
+                        : startExcluirAssuntos(t.id)
                     }
                   >
-                    Colar lista
+                    Excluir assuntos
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-expanded={
+                      colarOpen && colarAssunto?.position === "above"
+                    }
+                    onClick={() => openColarAssuntos(t.id, "above")}
+                  >
+                    Colar acima
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-expanded={
+                      colarOpen && colarAssunto?.position === "below"
+                    }
+                    onClick={() => openColarAssuntos(t.id, "below")}
+                  >
+                    Colar abaixo
                   </button>
                 </div>
               </div>
-              {colarAssuntoTopicoId === t.id ? (
+              {colarOpen && colarAssunto ? (
                 <ColarListaAssuntos
                   topicoId={t.id}
                   run={run}
-                  onDone={() => setColarAssuntoTopicoId(null)}
+                  initialPosition={colarAssunto.position}
+                  onDone={() => setColarAssunto(null)}
                 />
+              ) : null}
+              {excluirOpen ? (
+                <div className="excluir-assuntos-bar" role="group">
+                  <label className="excluir-select-all">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedAssuntoIds(allIds);
+                        } else {
+                          setSelectedAssuntoIds([]);
+                        }
+                      }}
+                    />
+                    Selecionar tudo
+                  </label>
+                  <span className="muted dense">
+                    {selectedAssuntoIds.length} selecionado
+                    {selectedAssuntoIds.length === 1 ? "" : "s"}
+                  </span>
+                  <ConfirmButton
+                    label={
+                      selectedAssuntoIds.length > 0
+                        ? `Excluir ${selectedAssuntoIds.length}`
+                        : "Excluir selecionados"
+                    }
+                    confirm={`Excluir ${selectedAssuntoIds.length} assunto${selectedAssuntoIds.length === 1 ? "" : "s"} deste tópico?`}
+                    className="btn danger"
+                    disabled={selectedAssuntoIds.length === 0}
+                    onConfirm={() =>
+                      run(async () => {
+                        if (selectedAssuntoIds.length === 0) return;
+                        await api.deleteAssuntosBulk(t.id, selectedAssuntoIds);
+                        clearExcluirMode();
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={clearExcluirMode}
+                  >
+                    Cancelar
+                  </button>
+                </div>
               ) : null}
               <ul className="struct-assuntos">
                 {t.assuntos.map((a, i) => (
-                  <li key={a.id} className="struct-row nested">
+                  <li
+                    key={a.id}
+                    className={
+                      excluirOpen && selectedAssuntoIds.includes(a.id)
+                        ? "struct-row nested struct-row-selected"
+                        : "struct-row nested"
+                    }
+                  >
+                    {excluirOpen ? (
+                      <label className="assunto-select">
+                        <input
+                          type="checkbox"
+                          checked={selectedAssuntoIds.includes(a.id)}
+                          onChange={() => toggleAssuntoSelected(a.id)}
+                          aria-label={`Selecionar ${assuntoLabel(i + 1, a.nome)}`}
+                        />
+                      </label>
+                    ) : null}
                     <span>{assuntoLabel(i + 1, a.nome)}</span>
+                    {excluirOpen ? null : (
                     <div className="row-actions">
                       <button
                         type="button"
@@ -1563,11 +1972,13 @@ function EstruturaView({
                         +assunto abaixo
                       </button>
                     </div>
+                    )}
                   </li>
                 ))}
               </ul>
             </div>
-          ))}
+            );
+          })}
         </article>
       ))}
     </section>

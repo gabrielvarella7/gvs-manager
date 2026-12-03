@@ -1064,6 +1064,73 @@ h2 {
   margin: 0;
 }
 
+.colar-prints-list {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.colar-print-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--green) 6%, #fff);
+}
+
+.colar-print-name {
+  font-size: 0.85rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.excluir-assuntos-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+  margin: 0.35rem 0 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--grenat, #7a1f3d) 28%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--grenat, #7a1f3d) 6%, #fff);
+}
+
+.excluir-select-all,
+.assunto-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.excluir-select-all input,
+.assunto-select input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--grenat, #7a1f3d);
+  cursor: pointer;
+}
+
+.assunto-row-selected {
+  outline: 1px solid color-mix(in srgb, var(--grenat, #7a1f3d) 35%, var(--line));
+  background: color-mix(in srgb, var(--grenat, #7a1f3d) 5%, transparent);
+}
+
+.struct-row-selected {
+  background: color-mix(in srgb, var(--grenat, #7a1f3d) 6%, transparent);
+}
+
 .ocr-review {
   display: flex;
   flex-direction: column;
