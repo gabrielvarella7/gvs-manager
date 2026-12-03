@@ -3,6 +3,7 @@ import {
   AuthzError,
   addAssunto,
   addAssuntoAfter,
+  addAssuntoBefore,
   addAssuntosBulk,
   deleteAssuntosBulk,
 } from "@/lib/data";
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
       nome?: string;
       nomes?: string[];
       afterAssuntoId?: string;
+      beforeAssuntoId?: string;
       position?: "above" | "below";
     };
     const owner = { sub: viewer.sub, stage: viewer.stage };
@@ -36,6 +38,15 @@ export async function POST(request: Request) {
 
     if (!body.nome?.trim()) {
       return json({ error: "nome obrigatório" }, { status: 400 });
+    }
+
+    if (body.beforeAssuntoId) {
+      const assunto = await addAssuntoBefore(
+        owner,
+        body.beforeAssuntoId,
+        body.nome,
+      );
+      return json({ assunto }, { status: 201 });
     }
 
     if (body.afterAssuntoId) {

@@ -75,6 +75,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ afterAssuntoId, nome }),
     }),
+  addAssuntoBefore: (beforeAssuntoId: string, nome: string) =>
+    req("/api/assuntos", {
+      method: "POST",
+      body: JSON.stringify({ beforeAssuntoId, nome }),
+    }),
   renameAssunto: (id: string, nome: string) =>
     req(`/api/assuntos/${id}`, { method: "PATCH", body: JSON.stringify({ nome }) }),
   deleteAssunto: (id: string) =>

@@ -28,6 +28,31 @@ export function labelsAfterInsertBelow(
   );
 }
 
+/** Nomes na ordem atual; insere `novo` logo antes do índice `beforeIndex` (0-based). */
+export function insertAssuntoAbove(
+  nomes: string[],
+  beforeIndex: number,
+  novo: string,
+): string[] {
+  if (beforeIndex < 0 || beforeIndex >= nomes.length) {
+    throw new RangeError("beforeIndex fora da lista");
+  }
+  const next = nomes.slice();
+  next.splice(beforeIndex, 0, novo);
+  return next;
+}
+
+/** Rótulos `1- …`, `2- …` após inserção acima. */
+export function labelsAfterInsertAboveAt(
+  nomes: string[],
+  beforeIndex: number,
+  novo: string,
+): string[] {
+  return insertAssuntoAbove(nomes, beforeIndex, novo).map(
+    (nome, i) => `${i + 1}- ${nome}`,
+  );
+}
+
 /** Insere novos nomes no início (colar acima); ordem dos novos é preservada. */
 export function insertAssuntosAbove(
   existentes: string[],

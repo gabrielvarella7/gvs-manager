@@ -1015,10 +1015,9 @@ function MateriaTabView({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ASSUNTOS_PAGE);
   const [colarAberto, setColarAberto] = useState(false);
-  const [colarAssunto, setColarAssunto] = useState<{
-    topicoId: string;
-    position: "above" | "below";
-  } | null>(null);
+  const [colarAssuntoTopicoId, setColarAssuntoTopicoId] = useState<string | null>(
+    null,
+  );
   const [excluirAssuntoTopicoId, setExcluirAssuntoTopicoId] = useState<
     string | null
   >(null);
@@ -1029,7 +1028,7 @@ function MateriaTabView({
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
     setColarAberto(false);
-    setColarAssunto(null);
+    setColarAssuntoTopicoId(null);
     setExcluirAssuntoTopicoId(null);
     setSelectedAssuntoIds([]);
   }, [materia.id]);
@@ -1039,41 +1038,32 @@ function MateriaTabView({
     setSelectedAssuntoIds([]);
   }
 
-  function expand(topicoId: string, opts?: { openColar?: "above" | "below" }) {
+  function expand(topicoId: string, opts?: { openColar?: boolean }) {
     setExpandedId(topicoId);
     setVisibleCount(ASSUNTOS_PAGE);
-    setColarAssunto(
-      opts?.openColar ? { topicoId, position: opts.openColar } : null,
-    );
+    setColarAssuntoTopicoId(opts?.openColar ? topicoId : null);
   }
 
   function collapse() {
     setExpandedId(null);
     setVisibleCount(ASSUNTOS_PAGE);
-    setColarAssunto(null);
+    setColarAssuntoTopicoId(null);
     clearExcluirMode();
   }
 
-  /** Abre o painel Colar acima/abaixo no card do tópico (expande se estiver fechado). */
-  function openColarAssuntos(
-    topicoId: string,
-    position: "above" | "below",
-  ) {
+  /** Abre/fecha o painel Colar lista no card do tópico (expande se estiver fechado). */
+  function openColarAssuntos(topicoId: string) {
     setExpandedId(topicoId);
     setVisibleCount(ASSUNTOS_PAGE);
     clearExcluirMode();
-    setColarAssunto((cur) =>
-      cur?.topicoId === topicoId && cur.position === position
-        ? null
-        : { topicoId, position },
-    );
+    setColarAssuntoTopicoId((cur) => (cur === topicoId ? null : topicoId));
   }
 
   function startExcluirAssuntos(topicoId: string, assuntoCount: number) {
     setExpandedId(topicoId);
     // Mostra todos os assuntos no modo multi-seleção (checkboxes visíveis).
     setVisibleCount(Math.max(ASSUNTOS_PAGE, assuntoCount));
-    setColarAssunto(null);
+    setColarAssuntoTopicoId(null);
     setExcluirAssuntoTopicoId(topicoId);
     setSelectedAssuntoIds([]);
   }
@@ -1160,7 +1150,7 @@ function MateriaTabView({
             const open = expandedId === t.id;
             const shown = open ? t.assuntos.slice(0, visibleCount) : [];
             const hasMore = open && visibleCount < t.assuntos.length;
-            const colarOpen = colarAssunto?.topicoId === t.id;
+            const colarOpen = colarAssuntoTopicoId === t.id;
             const excluirOpen = excluirAssuntoTopicoId === t.id;
             const allIds = t.assuntos.map((a) => a.id);
             const allSelected =
@@ -1230,25 +1220,12 @@ function MateriaTabView({
                     </button>
                     <button
                       type="button"
-                      className="btn"
-                      aria-expanded={
-                        colarOpen && colarAssunto?.position === "above"
-                      }
-                      title="Colar lista de assuntos acima dos atuais"
-                      onClick={() => openColarAssuntos(t.id, "above")}
+                      className={colarOpen ? "btn primary" : "btn"}
+                      aria-expanded={colarOpen}
+                      title="Colar lista de assuntos (texto ou prints)"
+                      onClick={() => openColarAssuntos(t.id)}
                     >
-                      Colar acima
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      aria-expanded={
-                        colarOpen && colarAssunto?.position === "below"
-                      }
-                      title="Colar lista de assuntos abaixo dos atuais"
-                      onClick={() => openColarAssuntos(t.id, "below")}
-                    >
-                      Colar abaixo
+                      Colar lista
                     </button>
                     {open ? (
                       <button type="button" className="btn" onClick={collapse}>
@@ -1284,23 +1261,11 @@ function MateriaTabView({
                       </button>
                       <button
                         type="button"
-                        className="btn"
-                        aria-expanded={
-                          colarOpen && colarAssunto?.position === "above"
-                        }
-                        onClick={() => openColarAssuntos(t.id, "above")}
+                        className={colarOpen ? "btn primary" : "btn"}
+                        aria-expanded={colarOpen}
+                        onClick={() => openColarAssuntos(t.id)}
                       >
-                        Colar acima
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        aria-expanded={
-                          colarOpen && colarAssunto?.position === "below"
-                        }
-                        onClick={() => openColarAssuntos(t.id, "below")}
-                      >
-                        Colar abaixo
+                        Colar lista
                       </button>
                       {t.assuntos.length > 0 ? (
                         <button
@@ -1318,12 +1283,12 @@ function MateriaTabView({
                       ) : null}
                     </div>
 
-                    {colarOpen && colarAssunto ? (
+                    {colarOpen ? (
                       <ColarListaAssuntos
                         topicoId={t.id}
                         run={run}
-                        initialPosition={colarAssunto.position}
-                        onDone={() => setColarAssunto(null)}
+                        initialPosition="below"
+                        onDone={() => setColarAssuntoTopicoId(null)}
                       />
                     ) : null}
 
@@ -1380,8 +1345,7 @@ function MateriaTabView({
                     {t.assuntos.length === 0 ? (
                       <p className="muted dense">
                         Nenhum assunto ainda. Adicione um a um ou use{" "}
-                        <strong>Colar acima</strong> /{" "}
-                        <strong>Colar abaixo</strong>.
+                        <strong>Colar lista</strong>.
                       </p>
                     ) : (
                       <>
@@ -1428,23 +1392,11 @@ function MateriaTabView({
                           </button>
                           <button
                             type="button"
-                            className="btn"
-                            aria-expanded={
-                              colarOpen && colarAssunto?.position === "above"
-                            }
-                            onClick={() => openColarAssuntos(t.id, "above")}
+                            className={colarOpen ? "btn primary" : "btn"}
+                            aria-expanded={colarOpen}
+                            onClick={() => openColarAssuntos(t.id)}
                           >
-                            Colar acima
-                          </button>
-                          <button
-                            type="button"
-                            className="btn"
-                            aria-expanded={
-                              colarOpen && colarAssunto?.position === "below"
-                            }
-                            onClick={() => openColarAssuntos(t.id, "below")}
-                          >
-                            Colar abaixo
+                            Colar lista
                           </button>
                           <button type="button" className="btn" onClick={collapse}>
                             recolher
@@ -1532,6 +1484,21 @@ function AssuntoCard({
               run(async () => api.deleteAssunto(assunto.id).then(() => undefined))
             }
           />
+          <button
+            type="button"
+            className="btn ghost btn-renomear"
+            onClick={() => {
+              void (async () => {
+                const nome = await promptName("Nome do assunto (acima)");
+                if (!nome) return;
+                await run(async () => {
+                  await api.addAssuntoBefore(assunto.id, nome);
+                });
+              })();
+            }}
+          >
+            +assunto acima
+          </button>
           <button
             type="button"
             className="btn ghost btn-renomear"
@@ -1663,10 +1630,9 @@ function EstruturaView({
   run: RunFn;
 }) {
   const [colarMateriaId, setColarMateriaId] = useState<string | null>(null);
-  const [colarAssunto, setColarAssunto] = useState<{
-    topicoId: string;
-    position: "above" | "below";
-  } | null>(null);
+  const [colarAssuntoTopicoId, setColarAssuntoTopicoId] = useState<string | null>(
+    null,
+  );
   const [excluirAssuntoTopicoId, setExcluirAssuntoTopicoId] = useState<
     string | null
   >(null);
@@ -1677,20 +1643,13 @@ function EstruturaView({
     setSelectedAssuntoIds([]);
   }
 
-  function openColarAssuntos(
-    topicoId: string,
-    position: "above" | "below",
-  ) {
+  function openColarAssuntos(topicoId: string) {
     clearExcluirMode();
-    setColarAssunto((cur) =>
-      cur?.topicoId === topicoId && cur.position === position
-        ? null
-        : { topicoId, position },
-    );
+    setColarAssuntoTopicoId((cur) => (cur === topicoId ? null : topicoId));
   }
 
   function startExcluirAssuntos(topicoId: string) {
-    setColarAssunto(null);
+    setColarAssuntoTopicoId(null);
     setExcluirAssuntoTopicoId(topicoId);
     setSelectedAssuntoIds([]);
   }
@@ -1779,7 +1738,7 @@ function EstruturaView({
             />
           ) : null}
           {m.topicos.map((t, ti) => {
-            const colarOpen = colarAssunto?.topicoId === t.id;
+            const colarOpen = colarAssuntoTopicoId === t.id;
             const excluirOpen = excluirAssuntoTopicoId === t.id;
             const allIds = t.assuntos.map((a) => a.id);
             const allSelected =
@@ -1838,32 +1797,20 @@ function EstruturaView({
                   </button>
                   <button
                     type="button"
-                    className="btn"
-                    aria-expanded={
-                      colarOpen && colarAssunto?.position === "above"
-                    }
-                    onClick={() => openColarAssuntos(t.id, "above")}
+                    className={colarOpen ? "btn primary" : "btn"}
+                    aria-expanded={colarOpen}
+                    onClick={() => openColarAssuntos(t.id)}
                   >
-                    Colar acima
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-expanded={
-                      colarOpen && colarAssunto?.position === "below"
-                    }
-                    onClick={() => openColarAssuntos(t.id, "below")}
-                  >
-                    Colar abaixo
+                    Colar lista
                   </button>
                 </div>
               </div>
-              {colarOpen && colarAssunto ? (
+              {colarOpen ? (
                 <ColarListaAssuntos
                   topicoId={t.id}
                   run={run}
-                  initialPosition={colarAssunto.position}
-                  onDone={() => setColarAssunto(null)}
+                  initialPosition="below"
+                  onDone={() => setColarAssuntoTopicoId(null)}
                 />
               ) : null}
               {excluirOpen ? (
@@ -1956,6 +1903,21 @@ function EstruturaView({
                           run(async () => api.deleteAssunto(a.id).then(() => undefined))
                         }
                       />
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() => {
+                          void (async () => {
+                            const nome = await promptName("Nome do assunto (acima)");
+                            if (!nome) return;
+                            await run(async () => {
+                              await api.addAssuntoBefore(a.id, nome);
+                            });
+                          })();
+                        }}
+                      >
+                        +assunto acima
+                      </button>
                       <button
                         type="button"
                         className="btn ghost"
