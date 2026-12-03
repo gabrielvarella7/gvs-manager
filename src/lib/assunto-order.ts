@@ -27,3 +27,45 @@ export function labelsAfterInsertBelow(
     (nome, i) => `${i + 1}- ${nome}`,
   );
 }
+
+/** Insere novos nomes no início (colar acima); ordem dos novos é preservada. */
+export function insertAssuntosAbove(
+  existentes: string[],
+  novos: string[],
+): string[] {
+  return [...novos, ...existentes];
+}
+
+/** Rótulos após colar acima. */
+export function labelsAfterInsertAbove(
+  existentes: string[],
+  novos: string[],
+): string[] {
+  return insertAssuntosAbove(existentes, novos).map(
+    (nome, i) => `${i + 1}- ${nome}`,
+  );
+}
+
+/**
+ * Remove assuntos pelos índices 0-based; renumeração visual é a nova posição.
+ * Índices inválidos / duplicados são ignorados.
+ */
+export function removeAssuntosAt(
+  nomes: string[],
+  indices: number[],
+): string[] {
+  const drop = new Set(
+    indices.filter((i) => Number.isInteger(i) && i >= 0 && i < nomes.length),
+  );
+  return nomes.filter((_, i) => !drop.has(i));
+}
+
+/** Rótulos `1- …` após exclusão em lote. */
+export function labelsAfterRemoveAssuntos(
+  nomes: string[],
+  indices: number[],
+): string[] {
+  return removeAssuntosAt(nomes, indices).map(
+    (nome, i) => `${i + 1}- ${nome}`,
+  );
+}

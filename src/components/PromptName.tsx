@@ -161,12 +161,14 @@ export function ConfirmButton({
   onConfirm,
   className,
   title,
+  disabled = false,
 }: {
   label: string;
   confirm: string;
   onConfirm: () => void | Promise<void>;
   className?: string;
   title?: string;
+  disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -176,7 +178,7 @@ export function ConfirmButton({
       <button
         type="button"
         className={className}
-        disabled={busy}
+        disabled={busy || disabled}
         title={title ?? label}
         aria-label={title ?? label}
         onClick={() => setOpen(true)}

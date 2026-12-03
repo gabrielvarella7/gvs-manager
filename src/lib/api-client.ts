@@ -61,10 +61,14 @@ export const api = {
     req(`/api/topicos/${id}`, { method: "DELETE" }),
   addAssunto: (topicoId: string, nome: string) =>
     req("/api/assuntos", { method: "POST", body: JSON.stringify({ topicoId, nome }) }),
-  addAssuntosBulk: (topicoId: string, nomes: string[]) =>
+  addAssuntosBulk: (
+    topicoId: string,
+    nomes: string[],
+    position: "above" | "below" = "below",
+  ) =>
     req<{ assuntos: { id: string; nome: string }[] }>("/api/assuntos", {
       method: "POST",
-      body: JSON.stringify({ topicoId, nomes }),
+      body: JSON.stringify({ topicoId, nomes, position }),
     }),
   addAssuntoAfter: (afterAssuntoId: string, nome: string) =>
     req("/api/assuntos", {
@@ -75,6 +79,11 @@ export const api = {
     req(`/api/assuntos/${id}`, { method: "PATCH", body: JSON.stringify({ nome }) }),
   deleteAssunto: (id: string) =>
     req(`/api/assuntos/${id}`, { method: "DELETE" }),
+  deleteAssuntosBulk: (topicoId: string, ids: string[]) =>
+    req<{ ok: boolean; deleted: number }>("/api/assuntos", {
+      method: "DELETE",
+      body: JSON.stringify({ topicoId, ids }),
+    }),
   addHistorico: (assuntoId: string, acertos: number, quantidade: number) =>
     req<{ entry: import("./types").HistoricoEntry }>("/api/historico", {
       method: "POST",

@@ -1,5 +1,11 @@
 import { json, requireViewer } from "@/lib/auth";
-import { AuthzError, addAssunto, addAssuntoAfter, addAssuntosBulk } from "@/lib/data";
+import {
+  AuthzError,
+  addAssunto,
+  addAssuntoAfter,
+  addAssuntosBulk,
+  deleteAssuntosBulk,
+} from "@/lib/data";
 
 export async function POST(request: Request) {
   const viewer = await requireViewer(request);
@@ -10,6 +16,7 @@ export async function POST(request: Request) {
       nome?: string;
       nomes?: string[];
       afterAssuntoId?: string;
+      position?: "above" | "below";
     };
     const owner = { sub: viewer.sub, stage: viewer.stage };
 
@@ -17,7 +24,13 @@ export async function POST(request: Request) {
       if (!body.topicoId) {
         return json({ error: "topicoId e nomes obrigatórios" }, { status: 400 });
       }
-      const assuntos = await addAssuntosBulk(owner, body.topicoId, body.nomes);
+      const position = body.position === "above" ? "above" : "below";
+      const assuntos = await addAssuntosBulk(
+        owner,
+        body.topicoId,
+        body.nomes,
+        position,
+      );
       return json({ assuntos }, { status: 201 });
     }
 
@@ -35,6 +48,31 @@ export async function POST(request: Request) {
     }
     const assunto = await addAssunto(owner, body.topicoId, body.nome);
     return json({ assunto }, { status: 201 });
+  } catch (e) {
+    if (e instanceof AuthzError) {
+      return json({ error: e.message }, { status: e.status === 404 ? 404 : 400 });
+    }
+    throw e;
+  }
+}
+
+export async function DELETE(request: Request) {
+  const viewer = await requireViewer(request);
+  if (viewer instanceof Response) return viewer;
+  try {
+    const body = (await request.json()) as {
+      topicoId?: string;
+      ids?: string[];
+    };
+    if (!body.topicoId || !Array.isArray(body.ids)) {
+      return json({ error: "topicoId e ids obrigatórios" }, { status: 400 });
+    }
+    const deleted = await deleteAssuntosBulk(
+      { sub: viewer.sub, stage: viewer.stage },
+      body.topicoId,
+      body.ids,
+    );
+    return json({ ok: true, deleted });
   } catch (e) {
     if (e instanceof AuthzError) {
       return json({ error: e.message }, { status: e.status === 404 ? 404 : 400 });

@@ -283,16 +283,29 @@ export async function addAssuntosBulk(
   owner: Owner,
   topicoId: string,
   nomes: string[],
+  position: "above" | "below" = "below",
 ): Promise<{ id: string; nome: string }[]> {
   const ok = await ownedTopico(owner, topicoId);
   if (!ok) throw new AuthzError("Tópico não encontrado", 404);
   const cleaned = nomes.map((n) => n.trim()).filter(Boolean);
   if (cleaned.length === 0) throw new AuthzError("Informe ao menos um assunto");
-  const max = await sql<{ m: number }>(
-    `select coalesce(max(sort_order), -1) as m from assuntos where topico_id = $1`,
-    [topicoId],
-  );
-  let next = (max[0]?.m ?? -1) + 1;
+
+  let next: number;
+  if (position === "above") {
+    // Abre espaço no início: desloca os existentes e insere em 0..n-1.
+    await sql(
+      `update assuntos set sort_order = sort_order + $2 where topico_id = $1`,
+      [topicoId, cleaned.length],
+    );
+    next = 0;
+  } else {
+    const max = await sql<{ m: number }>(
+      `select coalesce(max(sort_order), -1) as m from assuntos where topico_id = $1`,
+      [topicoId],
+    );
+    next = (max[0]?.m ?? -1) + 1;
+  }
+
   const created: { id: string; nome: string }[] = [];
   for (const nome of cleaned) {
     const rows = await sql<{ id: string; nome: string }>(
@@ -363,6 +376,30 @@ export async function deleteAssunto(owner: Owner, assuntoId: string): Promise<bo
   await sql(`delete from assuntos where id = $1`, [assuntoId]);
   await touchProfile(ok.profile_id);
   return true;
+}
+
+/** Exclui vários assuntos do mesmo tópico; ordem relativa dos restantes se mantém. */
+export async function deleteAssuntosBulk(
+  owner: Owner,
+  topicoId: string,
+  ids: string[],
+): Promise<number> {
+  const ok = await ownedTopico(owner, topicoId);
+  if (!ok) throw new AuthzError("Tópico não encontrado", 404);
+  const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+  if (unique.length === 0) throw new AuthzError("Informe ao menos um assunto");
+
+  let deleted = 0;
+  for (const id of unique) {
+    const rows = await sql<{ id: string }>(
+      `delete from assuntos where id = $1 and topico_id = $2 returning id`,
+      [id, topicoId],
+    );
+    if (rows[0]) deleted += 1;
+  }
+  if (deleted === 0) throw new AuthzError("Nenhum assunto encontrado", 404);
+  await touchProfile(ok.profile_id);
+  return deleted;
 }
 
 export async function appendHistorico(
