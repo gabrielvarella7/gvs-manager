@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  insertAssuntoAbove,
   insertAssuntoBelow,
   insertAssuntosAbove,
   labelsAfterInsertAbove,
+  labelsAfterInsertAboveAt,
   labelsAfterInsertBelow,
   labelsAfterRemoveAssuntos,
   removeAssuntosAt,
@@ -43,6 +45,43 @@ describe("insertAssuntoBelow / labelsAfterInsertBelow", () => {
   it("insere abaixo do último", () => {
     const next = insertAssuntoBelow(["um", "dois"], 1, "três");
     assert.deepEqual(next, ["um", "dois", "três"]);
+  });
+});
+
+describe("insertAssuntoAbove / labelsAfterInsertAboveAt", () => {
+  it("insere acima do 8º e renumera o alvo 8→9", () => {
+    const nomes = [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H", // índice 7 = assunto 8
+      "I",
+      "J",
+    ];
+    const labels = labelsAfterInsertAboveAt(
+      nomes,
+      7,
+      "Novo assunto acima",
+    );
+    assert.equal(labels[6], "7- G");
+    assert.equal(labels[7], "8- Novo assunto acima");
+    assert.equal(labels[8], "9- H");
+    assert.equal(labels[9], "10- I");
+    assert.equal(labels.length, 11);
+  });
+
+  it("insere acima do primeiro", () => {
+    const next = insertAssuntoAbove(["um", "dois"], 0, "zero");
+    assert.deepEqual(next, ["zero", "um", "dois"]);
+  });
+
+  it("insere acima do último", () => {
+    const next = insertAssuntoAbove(["um", "dois"], 1, "meio");
+    assert.deepEqual(next, ["um", "meio", "dois"]);
   });
 });
 

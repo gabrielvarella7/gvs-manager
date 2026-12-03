@@ -1448,16 +1448,26 @@ h2 {
   }
 }
 
-/* Modal de nome / confirmação (substitui window.prompt / confirm) */
+/* Modal de nome / confirmação (substitui window.prompt / confirm).
+   position:fixed no viewport (não no documento) — portal em document.body. */
 .name-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 80;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   padding: 1rem;
   background: rgba(2, 22, 12, 0.55);
+}
+
+/* Confirmação ancorada ao botão: backdrop cobre o viewport; o dialog
+   usa top/left fixos (ver PromptName) perto do controle clicado. */
+.name-modal-backdrop-anchored {
+  align-items: flex-start;
+  justify-content: flex-start;
+  /* Sem padding no flex: o style inline do dialog define a posição. */
+  padding: 0;
 }
 
 .name-modal {
@@ -1544,8 +1554,10 @@ h2 {
   color: #fff;
 }
 
-@media (min-width: 640px) {
-  .name-modal-backdrop {
-    align-items: center;
+/* Nome modal: no mobile, sobe um pouco do centro para caber com teclado. */
+@media (max-width: 639px) {
+  .name-modal-backdrop:not(.name-modal-backdrop-anchored) {
+    align-items: flex-start;
+    padding-top: max(1rem, 12vh);
   }
 }

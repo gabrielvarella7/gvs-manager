@@ -3,10 +3,13 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 
 type PromptRequest = {
@@ -155,6 +158,39 @@ function NameModal({
   );
 }
 
+type AnchorRect = {
+  top: number;
+  left: number;
+  bottom: number;
+  width: number;
+  height: number;
+};
+
+/** Posiciona o diálogo no viewport, preferindo perto do botão que abriu. */
+function dialogStyleNearAnchor(anchor: AnchorRect | null): CSSProperties {
+  if (!anchor || typeof window === "undefined") {
+    return {};
+  }
+  const margin = 12;
+  const maxW = Math.min(416, window.innerWidth - margin * 2);
+  const approxH = 180;
+  const spaceBelow = window.innerHeight - anchor.bottom - margin;
+  const placeBelow = spaceBelow >= approxH || spaceBelow >= anchor.top;
+  const top = placeBelow
+    ? Math.min(anchor.bottom + 8, window.innerHeight - approxH - margin)
+    : Math.max(margin, anchor.top - approxH - 8);
+  let left = anchor.left + anchor.width / 2 - maxW / 2;
+  left = Math.max(margin, Math.min(left, window.innerWidth - maxW - margin));
+  return {
+    position: "fixed",
+    top: Math.max(margin, top),
+    left,
+    width: maxW,
+    margin: 0,
+    alignSelf: "auto",
+  };
+}
+
 export function ConfirmButton({
   label,
   confirm,
@@ -172,16 +208,33 @@ export function ConfirmButton({
 }) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<AnchorRect | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
         className={className}
         disabled={busy || disabled}
         title={title ?? label}
         aria-label={title ?? label}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          const rect = buttonRef.current?.getBoundingClientRect();
+          setAnchor(
+            rect
+              ? {
+                  top: rect.top,
+                  left: rect.left,
+                  bottom: rect.bottom,
+                  width: rect.width,
+                  height: rect.height,
+                }
+              : null,
+          );
+          setOpen(true);
+        }}
       >
         {label}
       </button>
@@ -189,6 +242,7 @@ export function ConfirmButton({
         <ConfirmModal
           message={confirm}
           busy={busy}
+          anchor={anchor}
           onCancel={() => {
             if (!busy) setOpen(false);
           }}
@@ -210,15 +264,29 @@ export function ConfirmButton({
 function ConfirmModal({
   message,
   busy,
+  anchor,
   onCancel,
   onConfirm,
 }: {
   message: string;
   busy: boolean;
+  anchor: AnchorRect | null;
   onCancel: () => void;
   onConfirm: () => void | Promise<void>;
 }) {
   const titleId = useId();
+  const [mounted, setMounted] = useState(false);
+  const [style, setStyle] = useState<CSSProperties>(() =>
+    dialogStyleNearAnchor(anchor),
+  );
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    setStyle(dialogStyleNearAnchor(anchor));
+  }, [anchor]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -227,13 +295,21 @@ function ConfirmModal({
         onCancel();
       }
     };
+    const onReposition = () => setStyle(dialogStyleNearAnchor(anchor));
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
+    window.addEventListener("resize", onReposition);
+    // Não reposiciona no scroll: o dialog fica no viewport atual (fixed).
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onReposition);
+    };
+  }, [busy, onCancel, anchor]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div
-      className="name-modal-backdrop"
+      className="name-modal-backdrop name-modal-backdrop-anchored"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();
@@ -244,6 +320,7 @@ function ConfirmModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        style={style}
       >
         <h2 id={titleId} className="name-modal-title">
           Confirmar
@@ -268,6 +345,7 @@ function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
