@@ -1,24 +1,20 @@
-/** Curated online-only sources for Brazil deal hunting. */
+/** Curated online-only sources for Brazil deal + earn hunting. */
+export type SourceCategory =
+  | "fintech"
+  | "cashback"
+  | "research"
+  | "promo_agg"
+  | "retail"
+  | "official";
+
 export type Source = {
   id: string;
   name: string;
   url: string;
-  category: "fintech" | "cashback" | "research" | "promo_agg" | "official";
+  category: SourceCategory;
 };
 
 export const SOURCES: Source[] = [
-  {
-    id: "meliuz",
-    name: "Méliuz",
-    url: "https://www.meliuz.com.br/",
-    category: "cashback",
-  },
-  {
-    id: "cuponomia",
-    name: "Cuponomia",
-    url: "https://www.cuponomia.com.br/",
-    category: "cashback",
-  },
   {
     id: "pelando",
     name: "Pelando",
@@ -32,9 +28,75 @@ export const SOURCES: Source[] = [
     category: "promo_agg",
   },
   {
+    id: "zoom",
+    name: "Zoom pechinchas",
+    url: "https://www.zoom.com.br/",
+    category: "promo_agg",
+  },
+  {
+    id: "buscape",
+    name: "Buscapé",
+    url: "https://www.buscape.com.br/",
+    category: "promo_agg",
+  },
+  {
+    id: "amazon-br",
+    name: "Amazon Brasil ofertas",
+    url: "https://www.amazon.com.br/gp/goldbox",
+    category: "retail",
+  },
+  {
+    id: "magalu",
+    name: "Magazine Luiza ofertas",
+    url: "https://www.magazineluiza.com.br/selecao/ofertasdodia/",
+    category: "retail",
+  },
+  {
+    id: "americanas",
+    name: "Americanas ofertas",
+    url: "https://www.americanas.com.br/",
+    category: "retail",
+  },
+  {
+    id: "mercado-livre",
+    name: "Mercado Livre ofertas",
+    url: "https://www.mercadolivre.com.br/ofertas",
+    category: "retail",
+  },
+  {
+    id: "kabum",
+    name: "KaBuM!",
+    url: "https://www.kabum.com.br/",
+    category: "retail",
+  },
+  {
+    id: "apple-br",
+    name: "Apple Store Brasil",
+    url: "https://www.apple.com/br/shop/buy-iphone",
+    category: "retail",
+  },
+  {
+    id: "samsung-br",
+    name: "Samsung Brasil",
+    url: "https://www.samsung.com/br/offer/",
+    category: "retail",
+  },
+  {
+    id: "meliuz",
+    name: "Méliuz",
+    url: "https://www.meliuz.com.br/",
+    category: "cashback",
+  },
+  {
+    id: "cuponomia",
+    name: "Cuponomia",
+    url: "https://www.cuponomia.com.br/",
+    category: "cashback",
+  },
+  {
     id: "mercado-pago",
-    name: "Mercado Pago promoções",
-    url: "https://www.mercadopago.com.br/developers/pt/news",
+    name: "Mercado Pago",
+    url: "https://www.mercadopago.com.br/",
     category: "fintech",
   },
   {
@@ -69,6 +131,34 @@ export const SOURCES: Source[] = [
   },
 ];
 
+/** Brands/retailers treated as trustworthy for deal kind. */
+export const TRUSTED_NAMES = [
+  "amazon",
+  "magazine luiza",
+  "magalu",
+  "americanas",
+  "mercado livre",
+  "kabum",
+  "apple",
+  "samsung",
+  "lg",
+  "sony",
+  "dell",
+  "lenovo",
+  "nike",
+  "adidas",
+  "natura",
+  "renner",
+  "casas bahia",
+  "ponto",
+  "fast shop",
+  "extra",
+  "carrefour",
+  "iphone",
+  "macbook",
+  "ipad",
+] as const;
+
 export const BLACKLIST_HINTS = [
   "renda extra fácil",
   "ganhe moedas",
@@ -79,4 +169,6 @@ export const BLACKLIST_HINTS = [
   "jogo que paga",
   "pirâmide",
   "investimento garantido",
+  "loja desconhecida",
+  "site novo sem reputação",
 ] as const;

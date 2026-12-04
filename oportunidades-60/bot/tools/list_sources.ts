@@ -1,17 +1,25 @@
 import { prompt } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
-import { SOURCES } from "../lib/sources.js";
+import { SOURCES, TRUSTED_NAMES } from "../lib/sources.js";
 
 export default defineTool({
   description: prompt`
-    Lista as fontes online curadas para caçar oportunidades no Brasil.
-    Use no início de uma varredura antes de fetch_page.
+    Lista as fontes online curadas: retail/marcas, agregadores de pechincha,
+    fintech, cashback e pesquisas. Use no início de uma varredura.
   `,
   effect: "read",
   inputSchema: z.object({
     category: z
-      .enum(["fintech", "cashback", "research", "promo_agg", "official", "all"])
+      .enum([
+        "fintech",
+        "cashback",
+        "research",
+        "promo_agg",
+        "retail",
+        "official",
+        "all",
+      ])
       .optional()
       .default("all"),
   }),
@@ -23,7 +31,8 @@ export default defineTool({
     return {
       count: items.length,
       sources: items,
-      note: "Só fontes online. Ignore blogs de renda-extra/tarefas.",
+      trustedNamesHint: TRUSTED_NAMES,
+      note: "Priorize retail + promo_agg para deals; fintech/research para earn.",
     };
   },
 });
